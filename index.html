@@ -1714,6 +1714,109 @@
     }
   }
   
+
+  // --- LUXURY RESIDENTIAL FACADE: wraparound terraces, glass balustrades and bronze fins ---
+  // Individual facade children preserve the existing floor-by-floor finish reveal.
+  const balconyConcrete = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.72, metalness: 0.04 });
+  const balconySoffit = new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.62, metalness: 0.18 });
+  const bronzeTrim = new THREE.MeshStandardMaterial({ color: 0x806747, roughness: 0.34, metalness: 0.78 });
+  const balconyGlass = new THREE.MeshPhysicalMaterial({
+    color: 0x9eb9c0, roughness: 0.16, metalness: 0.12,
+    transparent: true, opacity: 0.48, transmission: 0.18, thickness: 0.08, envMapIntensity: 1.15
+  });
+  const planterStone = new THREE.MeshStandardMaterial({ color: 0x48463f, roughness: 0.88, metalness: 0.02 });
+  const planterGreen = new THREE.MeshStandardMaterial({ color: 0x354b36, roughness: 0.94 });
+
+  for (let floor = 0; floor < B.floors; floor++) {
+    const y = floor * B.floorHeight;
+    const taper = Math.pow(B.taperFactor, floor);
+    const w = B.baseWidth * taper;
+    const d = B.baseDepth * taper;
+    const deckDepth = 1.55;
+    const railY = y + 0.72;
+    const outerZ = d / 2 + deckDepth;
+
+    const decks = [
+      { size: [w + 2.0, 0.22, deckDepth], pos: [0, y + 0.08, d / 2 + deckDepth / 2] },
+      { size: [w + 2.0, 0.22, deckDepth], pos: [0, y + 0.08, -d / 2 - deckDepth / 2] },
+      { size: [deckDepth, 0.22, d - 1.2], pos: [w / 2 + deckDepth / 2, y + 0.08, 0] },
+      { size: [deckDepth, 0.22, d - 1.2], pos: [-w / 2 - deckDepth / 2, y + 0.08, 0] }
+    ];
+    decks.forEach((deck, index) => {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(...deck.size), balconyConcrete);
+      slab.position.set(...deck.pos); slab.castShadow = true; slab.receiveShadow = true;
+      facadeGroup.add(slab);
+      const shadowLine = new THREE.Mesh(
+        new THREE.BoxGeometry(deck.size[0], 0.055, deck.size[2]), balconySoffit
+      );
+      shadowLine.position.set(deck.pos[0], y - 0.055, deck.pos[2]);
+      facadeGroup.add(shadowLine);
+    });
+
+    const railRuns = [
+      { pos: [0, railY, outerZ], size: [w + 1.9, 1.05, 0.075], cap: [w + 1.9, 0.055, 0.11], capPos: [0, y + 1.27, outerZ] },
+      { pos: [0, railY, -outerZ], size: [w + 1.9, 1.05, 0.075], cap: [w + 1.9, 0.055, 0.11], capPos: [0, y + 1.27, -outerZ] },
+      { pos: [w / 2 + deckDepth, railY, 0], size: [0.075, 1.05, d - 1.2], cap: [0.11, 0.055, d - 1.2], capPos: [w / 2 + deckDepth, y + 1.27, 0] },
+      { pos: [-w / 2 - deckDepth, railY, 0], size: [0.075, 1.05, d - 1.2], cap: [0.11, 0.055, d - 1.2], capPos: [-w / 2 - deckDepth, y + 1.27, 0] }
+    ];
+    railRuns.forEach(run => {
+      const glassRail = new THREE.Mesh(new THREE.BoxGeometry(...run.size), balconyGlass);
+      glassRail.position.set(...run.pos); facadeGroup.add(glassRail);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(...run.cap), bronzeTrim);
+      cap.position.set(...run.capPos); facadeGroup.add(cap);
+    });
+
+    // Recessed vertical bronze fins create a deliberate rhythm across the glass elevations.
+    for (let side = 0; side < 4; side++) {
+      for (let fin = 0; fin < 3; fin++) {
+        const offset = (fin - 1) * (side < 2 ? w * 0.29 : d * 0.29);
+        const finMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(side < 2 ? 0.095 : 0.12, B.floorHeight - 0.32, side < 2 ? 0.12 : 0.095),
+          bronzeTrim
+        );
+        if (side === 0) finMesh.position.set(offset, y + B.floorHeight / 2, -d / 2 - 0.015);
+        if (side === 1) finMesh.position.set(offset, y + B.floorHeight / 2, d / 2 + 0.015);
+        if (side === 2) finMesh.position.set(-w / 2 - 0.015, y + B.floorHeight / 2, offset);
+        if (side === 3) finMesh.position.set(w / 2 + 0.015, y + B.floorHeight / 2, offset);
+        facadeGroup.add(finMesh);
+      }
+    }
+
+    if (floor % 2 === 1) {
+      [-1, 1].forEach(side => {
+        const planter = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.62), planterStone);
+        planter.position.set(side * (w * 0.31), y + 0.43, outerZ - 0.35);
+        planter.castShadow = true; facadeGroup.add(planter);
+        for (let leaf = 0; leaf < 5; leaf++) {
+          const shrub = new THREE.Mesh(new THREE.SphereGeometry(0.22 + (leaf % 2) * 0.045, 7, 6), planterGreen);
+          shrub.scale.set(1.15, 0.72, 0.9);
+          shrub.position.set(side * (w * 0.31) - 0.78 + leaf * 0.39, y + 0.78 + (leaf % 2) * 0.06, outerZ - 0.35);
+          facadeGroup.add(shrub);
+        }
+      });
+    }
+  }
+
+  // Sculpted entrance portal and recessed lobby glazing.
+  const entrancePortal = new THREE.Mesh(new THREE.BoxGeometry(9.2, 4.2, 0.32), bronzeTrim);
+  entrancePortal.position.set(0, 2.15, B.baseDepth / 2 + 2.12);
+  facadeGroup.add(entrancePortal);
+  const entranceRecess = new THREE.Mesh(new THREE.BoxGeometry(8.35, 3.55, 0.18), materials.glassDark);
+  entranceRecess.position.set(0, 2.05, B.baseDepth / 2 + 2.31);
+  facadeGroup.add(entranceRecess);
+  const entranceHeader = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.18, 4.4), bronzeTrim);
+  entranceHeader.position.set(0, 4.13, B.baseDepth / 2 + 2.05);
+  facadeGroup.add(entranceHeader);
+
+  // Fine stone piers articulate the podium frontage.
+  const podiumDetailMat = new THREE.MeshStandardMaterial({ color: 0x625d53, roughness: 0.48, metalness: 0.12 });
+  for (let i = 0; i < 8; i++) {
+    const x = -B.baseWidth / 2 - 1.6 + i * ((B.baseWidth + 3.2) / 7);
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.08, 0.16), podiumDetailMat);
+    pier.position.set(x, 0.62, B.baseDepth / 2 + 2.02);
+    facadeGroup.add(pier);
+  }
+
   // ============================================================
   // ENVIRONMENT
   // ============================================================
