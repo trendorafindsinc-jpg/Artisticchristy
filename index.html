@@ -82,7 +82,7 @@ function sketchLine(points,weightClass=1,options={}){
      const arr=batches[weight];
      // Each segment stores duplicated endpoint attributes for a shared shader.
      arr.push(previous.x,previous.y,previous.z,p.x,p.y,p.z,
-       passSeed+edge*11+j,opacity,delayBase+clusterJitter+rand()*.018);
+       passSeed+edge*11+j,opacity,delayBase+clusterJitter+rand()*.018,options.wind||0);
      segmentTotal++;
     }
     previous=p;
@@ -99,39 +99,88 @@ function hatch(a,b,count=8,w=2){
  for(let i=0;i<count;i++){const t=(i+.5)/count;poly([[a[0]+(b[0]-a[0])*t,a[1],a[2]],[a[0]+(b[0]-a[0])*t+(b[2]-a[2])*.18,a[1]+.02,a[2]+(b[2]-a[2])*t]],w,{passes:1,subdivisions:8})}
 }
 
-// 01 — LAND: drafting grid, topographic contours, cross-hatching and forest.
-for(let i=-22;i<=22;i++){
- const p=i*10;poly([[-240,.015,p],[240,.015,p]],2,{passes:1});
- poly([[p,.016,-240],[p,.016,240]],2,{passes:1});
-}
+// 01 — LAND: organic seeded forest, clustered groves and drafting ground.
+for(let i=-22;i<=22;i++){const p=i*10;poly([[-240,.015,p],[240,.015,p]],2,{passes:1});poly([[p,.016,-240],[p,.016,240]],2,{passes:1});}
 rect(-22,-22,22,22,.05,0,{passes:3});
-for(let ring=0;ring<9;ring++){
- const pts=[],rx=20+ring*4.7,rz=15+ring*5.1;
- for(let j=0;j<=80;j++){const a=j/80*Math.PI*2,noise=1+.055*Math.sin(a*5+ring)*Math.cos(a*3-ring);pts.push([Math.cos(a)*rx*noise,.035+ring*.001,Math.sin(a)*rz*noise])}
- poly(pts,2,{passes:2,subdivisions:8,wobble:.035});
-}
-for(let patch=0;patch<14;patch++){
- const x=(rand()-.5)*170,z=(rand()-.5)*170;
- for(let k=0;k<5;k++)poly([[x+k*.7,.04,z],[x+4+k*.7,.04,z+5]],2,{passes:1});
-}
-const treeCount=Math.floor((mobile?180:330)*DETAIL_LEVEL);
-for(let i=0;i<treeCount;i++){
- const a=rand()*Math.PI*2,r=30+Math.sqrt(rand())*160,x=Math.cos(a)*r,z=Math.sin(a)*r;
- if(Math.abs(x)<25&&Math.abs(z)<25)continue;
- const s=.72+rand()*.8,h=5.2*s;
- // Trunk lattice and two individually outlined canopy tiers.
- poly([[x,0,z],[x,.9*s,z],[x,1.8*s,z]],1,{size:s});
- for(let k=0;k<4;k++){const q=k*Math.PI/2+rand()*.25;poly([[x,.45*s,z],[x+Math.cos(q)*.65*s,1.3*s,z+Math.sin(q)*.65*s],[x+Math.cos(q)*1.25*s,2.1*s,z+Math.sin(q)*1.25*s]],1,{size:s})}
- for(const tier of [0,1]){
-  const base=1.4*s+tier*1.75*s,rad=(1.55-tier*.48)*s,top=base+2.9*s;
-  const ring=[];for(let j=0;j<=16;j++){const q=j/16*Math.PI*2;ring.push([x+Math.cos(q)*rad,base,z+Math.sin(q)*rad])}
-  poly(ring,0,{size:s});
-  for(let k=0;k<8;k++){const q=k*Math.PI/4;poly([[x,top,z],[x+Math.cos(q)*rad,base,z+Math.sin(q)*rad]],1,{size:s})}
- }
- ellipse(x,.035,z,1.1*s,.75*s,rand()*Math.PI,2,{passes:1});
- for(let k=0;k<3;k++){const q=rand()*Math.PI*2;poly([[x,2*s,z],[x+Math.cos(q)*2*s,3.2*s,z+Math.sin(q)*2*s]],2,{passes:1})}
-}
+for(let ring=0;ring<9;ring++){const pts=[],rx=20+ring*4.7,rz=15+ring*5.1;for(let j=0;j<=80;j++){const a=j/80*Math.PI*2,n=1+.055*Math.sin(a*5+ring)*Math.cos(a*3-ring);pts.push([Math.cos(a)*rx*n,.035+ring*.001,Math.sin(a)*rz*n]);}poly(pts,2,{passes:2,subdivisions:8,wobble:.035});}
+for(let patch=0;patch<14;patch++){const x=(rand()-.5)*170,z=(rand()-.5)*170;for(let k=0;k<5;k++)poly([[x+k*.7,.04,z],[x+4+k*.7,.04,z+5]],2,{passes:1});}
 
+// Deterministic tree generator. All foliage is drawn as loose pencil strokes.
+function seeded(seed){let s=seed>>>0;return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function generateTree(seed,species='broadleaf',lod='near'){
+ const R=seeded(seed),height=(.7+R()*.9)*(species==='conifer'?10:species==='birch'?9:8.5);
+ const lean=(R()-.5)*.22,wind=.7+R()*.5,origin=new THREE.Vector3(0,0,0),strokes=[];
+ const push=(pts,w=1,o={})=>strokes.push({pts,w,o:{...o,wind:wind*(o.level===undefined?.45:o.level)}});
+ const trunk=[],n=8+Math.floor(R()*5);
+ for(let i=0;i<=n;i++){const t=i/n;trunk.push(new THREE.Vector3(lean*t*t*height,t*height,Math.sin(t*Math.PI)*.11*height));}
+ push(trunk,0,{passes:3,size:1.1,wind:.025});
+ // Root flare: short, curved buttress strokes.
+ for(let k=0;k<4+Math.floor(R()*3);k++){const a=k*Math.PI*2/6+R()*.3,len=.55+R()*.55;push([origin.clone().add(new THREE.Vector3(Math.cos(a)*.08,0,Math.sin(a)*.08)),new THREE.Vector3(Math.cos(a)*len*.65,.08,Math.sin(a)*len*.65),new THREE.Vector3(Math.cos(a)*len,.015,Math.sin(a)*len)],0,{passes:2,wind:.01});}
+ function branch(base,dir,len,thick,depth,maxDepth){
+  if(strokes.length>160)return;
+  const bend=new THREE.Vector3((R()-.5)*.22,.05+R()*.12,(R()-.5)*.22);
+  dir=dir.clone().add(bend).normalize();
+  const tip=base.clone().add(dir.clone().multiplyScalar(len));
+  if(depth>=maxDepth){const mid=base.clone().lerp(tip,.55).add(new THREE.Vector3(0,.08*len,0));push([base,mid,tip],1,{passes:2,size:thick,level:depth/maxDepth});return;}
+  const mid=base.clone().lerp(tip,.52).add(new THREE.Vector3(0,.05*len,0));
+  push([base,mid,tip],1,{passes:2,size:thick,level:depth/maxDepth});
+  if(species==='conifer'&&depth>=1){
+   for(let q=0;q<3;q++){const a=R()*Math.PI*2,rr=len*(.22+R()*.18);const p=tip.clone().add(new THREE.Vector3(Math.cos(a)*rr,-rr*.16,Math.sin(a)*rr));push([mid,p,tip.clone().add(new THREE.Vector3(Math.cos(a)*rr*1.35,-rr*.28,Math.sin(a)*rr*1.35))],2,{passes:1,wind:.12});}
+  }
+  const children=(lod==='near'?2+Math.floor(R()*3):2);
+  for(let j=0;j<children;j++){
+   const a=R()*Math.PI*2,angle=(.35+R()*.62)*(R()<.5?-1:1);
+   const childDir=dir.clone().applyAxisAngle(new THREE.Vector3(Math.cos(a),0,Math.sin(a)),angle).add(new THREE.Vector3((R()-.5)*.5,.2+R()*.5,(R()-.5)*.5)).normalize();
+   branch(tip.clone().lerp(mid,.22),childDir,len*(.62+R()*.16),thick*.6,depth+1,maxDepth);
+  }
+ }
+ const maxDepth=lod==='near'?4:lod==='mid'?2:0;
+ if(lod!=='far'){
+  const levels=lod==='near'?5:3;
+  for(let i=1;i<=levels;i++){const t=i/(levels+1),base=trunk[Math.floor(t*n)].clone();const count=lod==='near'?3+Math.floor(R()*2):3;
+   for(let k=0;k<count;k++){const a=k/count*Math.PI*2+R()*.3;const dir=new THREE.Vector3(Math.cos(a)*(.7+R()*.3),.45+R()*.5,Math.sin(a)*(.7+R()*.3)).normalize();branch(base,dir,height*(.23+R()*.08),.8,i===1?0:1,maxDepth);}
+  }
+ }else{
+  // Distant silhouettes remain organic, never geometric cones.
+  for(let k=0;k<4;k++){const y=height*(.35+k*.13),a=k*1.57+R()*.4;push([new THREE.Vector3(0,y*.65,0),new THREE.Vector3(Math.cos(a)*height*.22,y,Math.sin(a)*height*.22)],1,{passes:1,wind:.08});}
+ }
+ if(species==='broadleaf'&&lod!=='far'){
+  const loops=lod==='near'?3+Math.floor(R()*4):2;
+  for(let q=0;q<loops;q++){const a=R()*Math.PI*2,cy=height*(.66+R()*.18),cx=Math.cos(a)*height*.16,cz=Math.sin(a)*height*.16,rx=height*(.16+R()*.08),rz=rx*(.65+R()*.55);
+   for(let l=0;l<2;l++){const pts=[];for(let j=0;j<=32;j++){const t=j/32*Math.PI*2,jit=1+(R()-.5)*.12;pts.push(new THREE.Vector3(cx+Math.cos(t)*rx*jit,cy+Math.sin(t)*rz*jit,cz+Math.sin(t*2)*.04*height));}push(pts,2,{passes:2,wind:.5});}
+   for(let h=0;h<5;h++){const x=(R()-.5)*rx*1.4,y=(R()-.5)*rz*1.3;push([new THREE.Vector3(cx+x,cy+y,cz),new THREE.Vector3(cx+x+rx*.22,cy+y+rz*.18,cz+.01)],2,{passes:1,wind:.5});}
+  }
+ }else if(species==='conifer'&&lod!=='far'){
+  for(let q=0;q<24;q++){const y=height*(.35+R()*.58),a=R()*Math.PI*2,r=(1-y/height)*height*.22;const p=new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);push([p,p.clone().add(new THREE.Vector3(Math.cos(a)*.16,.04,Math.sin(a)*.16))],2,{passes:1,wind:.5});}
+ }
+ return {height,strokes};
+}
+const forestTrees=[];
+function segmentDistance2D(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(px-(ax+t*dx),pz-(az+t*dz));}
+const groveCenters=Array.from({length:9},()=>({x:(rand()-.5)*190,z:(rand()-.5)*190}));
+const candidates=[];
+for(let tries=0;tries<12000&&candidates.length<(mobile?120:190);tries++){
+ const g=groveCenters[Math.floor(rand()*groveCenters.length)],x=g.x+(rand()-.5)*48,z=g.z+(rand()-.5)*48;
+ if(Math.abs(x)<13&&Math.abs(z)<13)continue;
+ // Keep the first-flight camera corridor clear.
+ if(segmentDistance2D(x,z,-78,96,-19,29)<12||segmentDistance2D(x,z,-19,29,-5,5)<9)continue;
+ let ok=true;for(const p of candidates){const min=3.2+(Math.abs(x)+Math.abs(z))*.008;if((x-p.x)**2+(z-p.z)**2<min*min){ok=false;break;}}
+ if(ok)candidates.push({x,z,seed:Math.floor(rand()*0xffffffff),species:['conifer','broadleaf','birch'][Math.floor(rand()*3)]});
+}
+for(let i=0;i<candidates.length;i++){
+ const p=candidates[i],d=Math.hypot(p.x,p.z),lod=d<62?'near':d<125?'mid':'far';
+ const tree=generateTree(p.seed,p.species,lod);forestTrees.push({...p,lod});
+ const delay=.01+Math.min(.22,d/700);
+ for(const s of tree.strokes){const pts=s.pts.map(q=>new THREE.Vector3(q.x+p.x,q.y,q.z+p.z));sketchLine(pts,s.w,{...s.o,delay,wind:s.o.wind});}
+ // Drafting contour rings, grass, rocks and ground details.
+ for(let k=0;k<2;k++){const rr=.65+k*.48,pts=[];for(let j=0;j<=24;j++){const a=j/24*Math.PI*2;pts.push([p.x+Math.cos(a)*rr,.025,p.z+Math.sin(a)*rr*.8]);}poly(pts,2,{passes:1,subdivisions:8});}
+ if(lod==='near')for(let g=0;g<3;g++){const a=rand()*Math.PI*2,xx=p.x+Math.cos(a)*1.8,zz=p.z+Math.sin(a)*1.8;for(let k=0;k<4;k++)poly([[xx,.025,zz],[xx+(rand()-.5)*.25,.16+rand()*.18,zz+(rand()-.5)*.25]],2,{passes:1,wind:.2});}
+}
+// A few scattered forest-floor objects and airborne leaf/pollen line ticks.
+for(let i=0;i<15;i++){const x=(rand()-.5)*150,z=(rand()-.5)*150;if(Math.abs(x)<15&&Math.abs(z)<15)continue;const len=2+rand()*5,a=rand()*Math.PI*2;poly([[x,rand()*.06,z],[x+Math.cos(a)*len*.5,.08,z+Math.sin(a)*len*.5],[x+Math.cos(a)*len,.03,z+Math.sin(a)*len]],1,{passes:2});}
+for(let i=0;i<28;i++){const x=(rand()-.5)*120,y=2+rand()*16,z=(rand()-.5)*120;poly([[x,y,z],[x+.12,y+.22,z+.04]],2,{passes:1,wind:.35,delay:.02+rand()*.2});}
+// Sparse matching background silhouettes around the later site/tower scenes.
+for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=85+(i%4)*9,x=Math.cos(a)*r,z=Math.sin(a)*r,seed=0x51f15e+i*97,species=['birch','conifer','broadleaf'][i%3],tree=generateTree(seed,species,'far');for(const s of tree.strokes)sketchLine(s.pts.map(q=>new THREE.Vector3(q.x+x,q.y,q.z+z)),s.w,{...s.o,delay:.18,passes:1});}
 // 02 — SITE: stepped excavation, cut-face hatching, stakes and dimensions.
 rect(-24,-24,24,24,.06,0,{passes:2});
 for(let d=0;d<3;d++)rect(-18+d*2,-18+d*2,18-d*2,18-d*2,-.12-d*.72,d===2?0:1);
