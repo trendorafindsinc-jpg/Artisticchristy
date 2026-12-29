@@ -1813,300 +1813,240 @@
   skylineGroup.add(skyline);
   environmentGroup.add(skylineGroup);
   
-  // Plaza (pavers)
-  const plaza = new THREE.Mesh(
-    new THREE.PlaneGeometry(100, 100),
-    materials.plaza
-  );
-  plaza.rotation.x = -Math.PI / 2;
-  plaza.position.y = 0.01;
-  plaza.receiveShadow = true;
-  environmentGroup.add(plaza);
-  
-  // Contact shadow under building (blob shadow)
-  const contactShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(B.baseWidth + 8, B.baseDepth + 8),
-    materials.contactShadow
-  );
-  contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.position.y = 0.02;
-  environmentGroup.add(contactShadow);
-  
-  // Pathways leading to entrance
-  const pathMat = new THREE.MeshStandardMaterial({
-    color: 0x8a8278,
-    roughness: 0.8,
-    metalness: 0.05
-  });
-  const path1 = new THREE.Mesh(new THREE.PlaneGeometry(4, 40), pathMat);
-  path1.rotation.x = -Math.PI / 2;
-  path1.position.set(0, 0.015, B.baseDepth/2 + 20);
-  path1.receiveShadow = true;
-  environmentGroup.add(path1);
-  
-  // Grass areas
-  const grassPositions = [
-    [-35, -25, 20, 20], [35, -25, 20, 20],
-    [-35, 25, 20, 20], [35, 25, 20, 20],
-    [-20, -35, 15, 15], [20, -35, 15, 15]
-  ];
-  
-  grassPositions.forEach(([x, z, w, d]) => {
-    // Raised planter edge
-    const edge = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.4, 0.3, d + 0.4),
-      materials.concreteDark
-    );
-    edge.position.set(x, 0.15, z);
-    edge.castShadow = true;
-    edge.receiveShadow = true;
-    environmentGroup.add(edge);
-    
-    // Grass top
-    const grass = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, d),
-      materials.grass
-    );
-    grass.rotation.x = -Math.PI / 2;
-    grass.position.set(x, 0.31, z);
-    grass.receiveShadow = true;
-    environmentGroup.add(grass);
-  });
-  
-  // Reflecting pool
-  const poolEdge = new THREE.Mesh(
-    new THREE.BoxGeometry(18, 0.4, 10),
-    materials.concreteDark
-  );
-  poolEdge.position.set(0, 0.2, -25);
-  poolEdge.castShadow = true;
-  poolEdge.receiveShadow = true;
-  environmentGroup.add(poolEdge);
-  
-  const poolWater = new THREE.Mesh(
-    new THREE.PlaneGeometry(17, 9),
-    materials.water
-  );
-  poolWater.rotation.x = -Math.PI / 2;
-  poolWater.position.set(0, 0.35, -25);
-  environmentGroup.add(poolWater);
-  
-  // ============================================================
-  // INSTANCED TREES
-  // ============================================================
-  function createTreeGeometry() {
-    // Combined geometry: trunk + 3 foliage layers
-    const trunk = new THREE.CylinderGeometry(0.25, 0.35, 2.5, 8);
-    trunk.translate(0, 1.25, 0);
-    
-    const leaves1 = new THREE.ConeGeometry(1.8, 2.5, 10);
-    leaves1.translate(0, 3.5, 0);
-    
-    const leaves2 = new THREE.ConeGeometry(1.4, 2.0, 10);
-    leaves2.translate(0, 4.8, 0);
-    
-    const leaves3 = new THREE.ConeGeometry(0.9, 1.5, 10);
-    leaves3.translate(0, 5.8, 0);
-    
-    return { trunk, leaves: [leaves1, leaves2, leaves3] };
+  // ACTIVE CONSTRUCTION SITE — real excavation, foundations and site logistics.
+  const siteGroup = new THREE.Group();
+  environmentGroup.add(siteGroup);
+
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x66503a, roughness: 1.0 });
+  const cutSoilMat = new THREE.MeshStandardMaterial({ color: 0x51402f, roughness: 1.0 });
+  const compactedMat = new THREE.MeshStandardMaterial({ color: 0x75624b, roughness: 1.0 });
+  const concreteSiteMat = new THREE.MeshStandardMaterial({ color: 0x85827b, roughness: 0.92 });
+  const wetConcreteMat = new THREE.MeshStandardMaterial({ color: 0x666a68, roughness: 0.82 });
+  const steelSiteMat = new THREE.MeshStandardMaterial({ color: 0x343a3d, metalness: 0.72, roughness: 0.42 });
+  const rustRebarMat = new THREE.MeshStandardMaterial({ color: 0x704a35, metalness: 0.58, roughness: 0.72 });
+  const timberMat = new THREE.MeshStandardMaterial({ color: 0x725337, roughness: 0.96 });
+  const safetyMat = new THREE.MeshStandardMaterial({ color: 0xd4a52f, roughness: 0.82 });
+  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x827b6c, roughness: 1.0 });
+
+  // A proper excavated footprint. The tower footprint remains centred at the origin;
+  // the surrounding access roads stay outside the fenced construction compound.
+  const excavation = new THREE.Mesh(new THREE.BoxGeometry(43, 2.5, 43), cutSoilMat);
+  excavation.position.set(0, -1.35, 0);
+  excavation.receiveShadow = true;
+  siteGroup.add(excavation);
+
+  const excavationFloor = new THREE.Mesh(new THREE.PlaneGeometry(40.5, 40.5), compactedMat);
+  excavationFloor.rotation.x = -Math.PI / 2;
+  excavationFloor.position.y = -0.075;
+  excavationFloor.receiveShadow = true;
+  siteGroup.add(excavationFloor);
+
+  // Irregular spoil banks around the excavation edge, not a clean decorative plaza.
+  let siteSeed = 9137;
+  function siteRand() {
+    siteSeed = (siteSeed * 16807) % 2147483647;
+    return (siteSeed - 1) / 2147483646;
   }
-  
-  const treeGeo = createTreeGeometry();
-  const treePositions = [
-    [-28, -18], [-28, -8], [-28, 2], [-28, 12], [-28, 22],
-    [28, -18], [28, -8], [28, 2], [28, 12], [28, 22],
-    [-18, -32], [-8, -32], [8, -32], [18, -32],
-    [-18, 32], [-8, 32], [8, 32], [18, 32],
-    [-40, -35], [40, -35], [-40, 35], [40, 35],
-    [-45, 0], [45, 0]
-  ];
-  
-  const treeCount = treePositions.length;
-  const trunkMesh = new THREE.InstancedMesh(treeGeo.trunk, materials.treeTrunk, treeCount);
-  trunkMesh.castShadow = true;
-  trunkMesh.receiveShadow = true;
-  
-  const leavesMesh1 = new THREE.InstancedMesh(treeGeo.leaves[0], materials.treeLeaves, treeCount);
-  leavesMesh1.castShadow = true;
-  leavesMesh1.receiveShadow = true;
-  
-  const leavesMesh2 = new THREE.InstancedMesh(treeGeo.leaves[1], materials.treeLeavesDark, treeCount);
-  leavesMesh2.castShadow = true;
-  
-  const leavesMesh3 = new THREE.InstancedMesh(treeGeo.leaves[2], materials.treeLeaves, treeCount);
-  leavesMesh3.castShadow = true;
-  
-  const treeMatrices = [];
-  const dummy = new THREE.Object3D();
-  
-  treePositions.forEach(([x, z], i) => {
-    const scale = 0.8 + Math.random() * 0.5;
-    const rotY = Math.random() * Math.PI * 2;
-    
-    dummy.position.set(x, 0, z);
-    dummy.rotation.set(0, rotY, 0);
-    dummy.scale.set(scale, scale, scale);
-    dummy.updateMatrix();
-    
-    trunkMesh.setMatrixAt(i, dummy.matrix);
-    leavesMesh1.setMatrixAt(i, dummy.matrix);
-    leavesMesh2.setMatrixAt(i, dummy.matrix);
-    leavesMesh3.setMatrixAt(i, dummy.matrix);
-    
-    treeMatrices.push({
-      position: new THREE.Vector3(x, 0, z),
-      rotation: rotY,
-      scale: scale,
-      phase: Math.random() * Math.PI * 2
-    });
-  });
-  
-  environmentGroup.add(trunkMesh);
-  environmentGroup.add(leavesMesh1);
-  environmentGroup.add(leavesMesh2);
-  environmentGroup.add(leavesMesh3);
-  
-  // ============================================================
-  // HEDGES
-  // ============================================================
-  const hedgeGeom = new THREE.BoxGeometry(4, 0.8, 0.8);
-  const hedgePositions = [
-    [-10, 18, 0], [10, 18, 0],
-    [-10, -18, 0], [10, -18, 0]
-  ];
-  const hedgeMesh = new THREE.InstancedMesh(hedgeGeom, materials.hedge, hedgePositions.length);
-  hedgeMesh.castShadow = true;
-  hedgeMesh.receiveShadow = true;
-  
-  hedgePositions.forEach(([x, z, r], i) => {
-    dummy.position.set(x, 0.4, z);
-    dummy.rotation.set(0, r, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    hedgeMesh.setMatrixAt(i, dummy.matrix);
-  });
-  environmentGroup.add(hedgeMesh);
-  
-  // ============================================================
-  // BENCHES
-  // ============================================================
-  const benchGeom = new THREE.BoxGeometry(2, 0.5, 0.6);
-  const benchPositions = [
-    [-6, 20, 0], [6, 20, 0],
-    [-6, -20, 0], [6, -20, 0]
-  ];
-  const benchMesh = new THREE.InstancedMesh(benchGeom, materials.bench, benchPositions.length);
-  benchMesh.castShadow = true;
-  benchMesh.receiveShadow = true;
-  
-  benchPositions.forEach(([x, z, r], i) => {
-    dummy.position.set(x, 0.25, z);
-    dummy.rotation.set(0, r, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    benchMesh.setMatrixAt(i, dummy.matrix);
-  });
-  environmentGroup.add(benchMesh);
-  
-  // ============================================================
-  // STREET LAMPS
-  // ============================================================
-  const lampPostGeom = new THREE.CylinderGeometry(0.08, 0.12, 4, 8);
-  const lampHeadGeom = new THREE.SphereGeometry(0.25, 10, 8);
-  const lampPositions = [
-    [-15, 25], [15, 25],
-    [-15, -25], [15, -25],
-    [-25, 0], [25, 0]
-  ];
-  const lampPostMesh = new THREE.InstancedMesh(lampPostGeom, materials.lampPost, lampPositions.length);
-  lampPostMesh.castShadow = true;
-  const lampHeadMesh = new THREE.InstancedMesh(lampHeadGeom, materials.lampGlow, lampPositions.length);
-  
-  lampPositions.forEach(([x, z], i) => {
-    dummy.position.set(x, 2, z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    lampPostMesh.setMatrixAt(i, dummy.matrix);
-    
-    dummy.position.set(x, 4.1, z);
-    dummy.updateMatrix();
-    lampHeadMesh.setMatrixAt(i, dummy.matrix);
-  });
-  environmentGroup.add(lampPostMesh);
-  environmentGroup.add(lampHeadMesh);
-  
-  // Only add point lights to a couple lamps (performance)
-  const lampLight1 = new THREE.PointLight(0xffd8a0, 0, 12, 2);
-  lampLight1.position.set(-15, 4, 25);
-  environmentGroup.add(lampLight1);
-  const lampLight2 = new THREE.PointLight(0xffd8a0, 0, 12, 2);
-  lampLight2.position.set(15, 4, 25);
-  environmentGroup.add(lampLight2);
-  
-  // ============================================================
-  // PARKED CARS (simple)
-  // ============================================================
-  const carBodyGeom = new THREE.BoxGeometry(3.5, 0.9, 1.6);
-  const carTopGeom = new THREE.BoxGeometry(2, 0.7, 1.4);
-  const carPositions = [
-    [35, 15, 0.3], [35, 20, -0.2], [-35, 15, 0.1]
-  ];
-  const carColors = [0x1a1a22, 0x2a2a32, 0x3a2a20];
-  
-  carPositions.forEach(([x, z, rot], i) => {
-    const carGroup = new THREE.Group();
-    const body = new THREE.Mesh(
-      carBodyGeom,
-      new THREE.MeshStandardMaterial({
-        color: carColors[i],
-        roughness: 0.3,
-        metalness: 0.7
-      })
+  for (let i = 0; i < 34; i++) {
+    const side = i % 4;
+    const along = -27 + siteRand() * 54;
+    const h = 0.7 + siteRand() * 1.7;
+    const mound = new THREE.Mesh(
+      new THREE.ConeGeometry(2.2 + siteRand() * 2.6, h, 7),
+      soilMat
     );
-    body.position.y = 0.45;
-    body.castShadow = true;
-    carGroup.add(body);
-    
-    const top = new THREE.Mesh(
-      carTopGeom,
-      materials.carWindow
+    if (side === 0) mound.position.set(along, h * 0.42, -25 - siteRand() * 3);
+    if (side === 1) mound.position.set(along, h * 0.42, 25 + siteRand() * 3);
+    if (side === 2) mound.position.set(-25 - siteRand() * 3, h * 0.42, along);
+    if (side === 3) mound.position.set(25 + siteRand() * 3, h * 0.42, along);
+    mound.rotation.y = siteRand() * Math.PI;
+    mound.castShadow = true;
+    mound.receiveShadow = true;
+    siteGroup.add(mound);
+  }
+
+  // Compacted haul route into the site from the south; it stops at the gate,
+  // never passing underneath the building.
+  const haulRoute = new THREE.Mesh(new THREE.PlaneGeometry(9, 27), gravelMat);
+  haulRoute.rotation.x = -Math.PI / 2;
+  haulRoute.position.set(0, 0.025, 34.5);
+  haulRoute.receiveShadow = true;
+  siteGroup.add(haulRoute);
+  for (let i = 0; i < 46; i++) {
+    const stone = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12 + siteRand() * 0.18, 5, 4),
+      i % 3 ? gravelMat : soilMat
     );
-    top.position.y = 1.25;
-    top.castShadow = true;
-    carGroup.add(top);
-    
-    carGroup.position.set(x, 0, z);
-    carGroup.rotation.y = rot;
-    environmentGroup.add(carGroup);
-  });
-  
-  // ============================================================
-  // HUMAN SILHOUETTES (for scale)
-  // ============================================================
-  // Three.js r128 has no CapsuleGeometry; use a vertically scaled sphere for each silhouette.
-  const humanGeom = new THREE.SphereGeometry(0.18, 8, 6);
-  const humanPositions = [
-    [3, 15], [-3, 15], [5, 18], [-5, 18],
-    [0, 22], [8, 10], [-8, 10],
-    [2, -8], [-2, -8]
+    stone.position.set((siteRand() - 0.5) * 8, 0.06 + siteRand() * 0.04, 22 + siteRand() * 24);
+    stone.scale.set(1.6, 0.45, 1);
+    siteGroup.add(stone);
+  }
+
+  // Reinforced concrete strip footings and pile caps beneath the future tower.
+  const footingPositions = [
+    [-8.5,-8.5], [0,-8.5], [8.5,-8.5],
+    [-8.5,0], [8.5,0],
+    [-8.5,8.5], [0,8.5], [8.5,8.5]
   ];
-  const humanMesh = new THREE.InstancedMesh(humanGeom, materials.human, humanPositions.length);
-  humanMesh.castShadow = true;
-  
-  humanPositions.forEach(([x, z], i) => {
-    dummy.position.set(x, 0.9, z);
-    dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
-    dummy.scale.set(1, 4.3, 1);
-    dummy.updateMatrix();
-    humanMesh.setMatrixAt(i, dummy.matrix);
+  footingPositions.forEach(([x,z], index) => {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 4.2), concreteSiteMat);
+    cap.position.set(x, 0.38, z);
+    cap.castShadow = true; cap.receiveShadow = true;
+    siteGroup.add(cap);
+
+    // Exposed reinforcement starter bars rising from each pile cap.
+    for (let a = -1; a <= 1; a++) {
+      for (let b = -1; b <= 1; b++) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.2, 7), rustRebarMat);
+        bar.position.set(x + a * 0.72, 2.25 + (index % 2) * 0.12, z + b * 0.72);
+        bar.castShadow = true;
+        siteGroup.add(bar);
+      }
+    }
+    // Horizontal ties around the starter cage.
+    for (let y = 1.0; y <= 3.5; y += 0.55) {
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.07, 2.0), rustRebarMat);
+      tie.position.set(x, y, z);
+      siteGroup.add(tie);
+    }
   });
-  environmentGroup.add(humanMesh);
-  
+
+  // Foundation raft edge shuttering and timber formwork.
+  const formworkRuns = [
+    {x:0,z:-11.8,w:25,d:0.22}, {x:0,z:11.8,w:25,d:0.22},
+    {x:-11.8,z:0,w:0.22,d:25}, {x:11.8,z:0,w:0.22,d:25}
+  ];
+  formworkRuns.forEach(run => {
+    const board = new THREE.Mesh(new THREE.BoxGeometry(run.w, 1.1, run.d), timberMat);
+    board.position.set(run.x, 0.55, run.z);
+    board.castShadow = true; board.receiveShadow = true;
+    siteGroup.add(board);
+  });
+
+  // Temporary scaffold standards and ledgers around the active core footprint.
+  const scaffoldMat = new THREE.MeshStandardMaterial({ color: 0x657078, metalness: 0.78, roughness: 0.48 });
+  for (let level = 0; level < 4; level++) {
+    const y = 1.2 + level * 2.1;
+    for (let side = 0; side < 4; side++) {
+      for (let n = -5; n <= 5; n++) {
+        const p = n * 2.1;
+        let x = p, z = -13.6;
+        if (side === 1) { x = 13.6; z = p; }
+        if (side === 2) { x = p; z = 13.6; }
+        if (side === 3) { x = -13.6; z = p; }
+        const standard = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,8.4,6), scaffoldMat);
+        standard.position.set(x, 4.2, z);
+        standard.castShadow = true;
+        siteGroup.add(standard);
+        if (n === -5 || n === 5) {
+          const ledger = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,27.2,6), scaffoldMat);
+          ledger.rotation.z = Math.PI / 2;
+          ledger.position.set(0, y, z);
+          if (side === 1 || side === 3) {
+            ledger.rotation.set(0, 0, Math.PI / 2);
+            ledger.scale.set(1, 1, 1);
+            ledger.position.set(x, y, 0);
+          }
+          siteGroup.add(ledger);
+        }
+      }
+    }
+  }
+
+  // Tower crane: lattice mast, cross-braced jib, counter-jib and suspended hook.
+  const craneGroup = new THREE.Group();
+  craneGroup.position.set(21, 0, -18);
+  const craneMast = new THREE.Mesh(new THREE.BoxGeometry(1.15, 48, 1.15), safetyMat);
+  craneMast.position.y = 24;
+  craneMast.castShadow = true;
+  craneGroup.add(craneMast);
+  for (let y = 2; y < 47; y += 3) {
+    for (let side = 0; side < 4; side++) {
+      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,3.2,5), steelSiteMat);
+      const a = side * Math.PI / 2;
+      brace.position.set(Math.cos(a) * 0.45, y + 1.5, Math.sin(a) * 0.45);
+      brace.rotation.z = (side % 2 ? -1 : 1) * 0.72;
+      craneGroup.add(brace);
+    }
+  }
+  const jib = new THREE.Mesh(new THREE.BoxGeometry(39, 0.62, 0.62), safetyMat);
+  jib.position.set(17, 48.4, 0);
+  jib.castShadow = true;
+  craneGroup.add(jib);
+  const counterJib = new THREE.Mesh(new THREE.BoxGeometry(13, 0.7, 0.7), steelSiteMat);
+  counterJib.position.set(-9, 48.4, 0);
+  craneGroup.add(counterJib);
+  const craneTie = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,18,6), steelSiteMat);
+  craneTie.position.set(6, 53, 0);
+  craneTie.rotation.z = -0.8;
+  craneGroup.add(craneTie);
+  const trolley = new THREE.Mesh(new THREE.BoxGeometry(1.4,0.8,1.1), steelSiteMat);
+  trolley.position.set(23, 48, 0);
+  craneGroup.add(trolley);
+  const hookCable = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,13,5), steelSiteMat);
+  hookCable.position.set(23, 41.3, 0);
+  craneGroup.add(hookCable);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.34,0.07,6,10), steelSiteMat);
+  hook.position.set(23, 34.6, 0);
+  craneGroup.add(hook);
+  siteGroup.add(craneGroup);
+
+  // Perimeter hoarding and mesh fence. The compound boundary encloses the plot.
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x77766e, metalness: 0.45, roughness: 0.8 });
+  const fenceSides = [
+    {x:0,z:-43,rot:0}, {x:-43,z:0,rot:Math.PI/2}, {x:43,z:0,rot:Math.PI/2}
+  ];
+  fenceSides.forEach(side => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(86, 2.6, 0.18), fenceMat);
+    rail.position.set(side.x, 1.3, side.z);
+    rail.rotation.y = side.rot;
+    rail.castShadow = true;
+    siteGroup.add(rail);
+    for (let p = -42; p <= 42; p += 3.5) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.0, 0.2), steelSiteMat);
+      if (side.rot === 0) post.position.set(p, 1.5, side.z);
+      else post.position.set(side.x, 1.5, p);
+      siteGroup.add(post);
+    }
+  });
+  // Gate opening faces the haul route.
+  const gatePostMat = new THREE.MeshStandardMaterial({ color: 0xc18c28, roughness: 0.75 });
+  [-5.2,5.2].forEach(x => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.35,3.2,0.35), gatePostMat);
+    post.position.set(x,1.6,43);
+    siteGroup.add(post);
+  });
+
+  // Materials storage, pallet stacks and concrete delivery staging on the north-east edge.
+  for (let i = 0; i < 5; i++) {
+    const pallet = new THREE.Mesh(new THREE.BoxGeometry(3.2,0.22,2.2), timberMat);
+    pallet.position.set(29,0.22 + i * 0.04,-27 + i * 4.2);
+    siteGroup.add(pallet);
+    for (let j = 0; j < 3; j++) {
+      const bundle = new THREE.Mesh(new THREE.BoxGeometry(2.8,0.42,0.58), rustRebarMat);
+      bundle.position.set(29,0.55 + i * 0.04 + j * 0.48,-27 + i * 4.2);
+      bundle.castShadow = true;
+      siteGroup.add(bundle);
+    }
+  }
+
+  // Site safety barriers and a compact plant/equipment staging zone.
+  for (let i = 0; i < 8; i++) {
+    const barrier = new THREE.Mesh(new THREE.BoxGeometry(1.7,0.9,0.16), safetyMat);
+    barrier.position.set(-29 + i * 2.1,0.45,29);
+    barrier.castShadow = true;
+    siteGroup.add(barrier);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(2.0,0.16,0.42), steelSiteMat);
+    foot.position.set(-29 + i * 2.1,0.08,29);
+    siteGroup.add(foot);
+  }
+
+  // Keep the site visible during excavation and structural rise; it remains
+  // a real construction compound until the finished-building reveal.
   // ============================================================
   // DUST / POLLEN PARTICLES
   // ============================================================
-  const particleCount = 300;
+  const particleCount = 90;
   const particleGeom = new THREE.BufferGeometry();
   const particlePositions = new Float32Array(particleCount * 3);
   const particleSizes = new Float32Array(particleCount);
@@ -2116,7 +2056,7 @@
     particlePositions[i * 3] = (Math.random() - 0.5) * 120;
     particlePositions[i * 3 + 1] = Math.random() * 60;
     particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 120;
-    particleSizes[i] = 0.1 + Math.random() * 0.3;
+    particleSizes[i] = 0.035 + Math.random() * 0.055;
     particleVelocities.push({
       x: (Math.random() - 0.5) * 0.02,
       y: 0.01 + Math.random() * 0.02,
@@ -2128,11 +2068,10 @@
   particleGeom.setAttribute('size', new THREE.BufferAttribute(particleSizes, 1));
   
   const particleMat = new THREE.PointsMaterial({
-    color: 0xffe8c0,
-    size: 0.25,
+    color: 0x8b8173,
+    size: 0.075,
     transparent: true,
-    opacity: 0.5,
-    blending: THREE.AdditiveBlending,
+    opacity: 0.12,
     depthWrite: false,
     sizeAttenuation: true
   });
@@ -2454,9 +2393,6 @@
       // Lobby glow
       lobbyGlow.intensity = phaseT * 3;
       
-      // Lamp lights
-      lampLight1.intensity = phaseT * 2;
-      lampLight2.intensity = phaseT * 2;
     }
     
     // ============ PHASE 5: THE REVEAL (17-20s) ============
@@ -2488,9 +2424,6 @@
       // Lobby glow
       lobbyGlow.intensity = 3 + Math.sin(t * 0.5) * 0.3;
       
-      // Lamp lights
-      lampLight1.intensity = 2;
-      lampLight2.intensity = 2;
       
       // End sequence
       if (t >= CONFIG.duration && !sequenceEnded) {
@@ -2523,34 +2456,8 @@
     particles.geometry.attributes.position.needsUpdate = true;
     
     // Particle visibility based on phase
-    particles.material.opacity = t > 10 ? 0.5 : 0.1;
+    particles.material.opacity = t > 10 ? 0.14 : 0.06;
     
-    // Animate tree sway (subtle)
-    if (t > 14) {
-      const swayAmount = Math.min(1, (t - 14) / 3) * 0.02;
-      treePositions.forEach((_, i) => {
-        const info = treeMatrices[i];
-        const sway = Math.sin(t * 1.5 + info.phase) * swayAmount;
-        
-        dummy.position.copy(info.position);
-        dummy.rotation.set(sway, info.rotation, sway * 0.5);
-        dummy.scale.setScalar(info.scale);
-        dummy.updateMatrix();
-        
-        leavesMesh1.setMatrixAt(i, dummy.matrix);
-        leavesMesh2.setMatrixAt(i, dummy.matrix);
-        leavesMesh3.setMatrixAt(i, dummy.matrix);
-      });
-      leavesMesh1.instanceMatrix.needsUpdate = true;
-      leavesMesh2.instanceMatrix.needsUpdate = true;
-      leavesMesh3.instanceMatrix.needsUpdate = true;
-    }
-    
-    // Water ripple (subtle color shift)
-    if (poolWater.material.color) {
-      const ripple = Math.sin(t * 2) * 0.05;
-      poolWater.material.color.setRGB(0.1 + ripple, 0.23 + ripple, 0.35 + ripple);
-    }
   }
   
   // ============================================================
