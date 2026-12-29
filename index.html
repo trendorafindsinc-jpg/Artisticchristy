@@ -458,6 +458,19 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
 const dust=new THREE.Points(dustGeo,dustMat);realSite.add(dust);
 // Hazy daylight, physically based output and restrained shadows for mobile.
 scene.background=new THREE.Color(0xc3a98a);scene.fog=new THREE.FogExp2(0xc3a98a,.0085);
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(600,32,20),new THREE.ShaderMaterial({
+ side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
+ vertexShader:`varying vec3 vSkyDir;void main(){vSkyDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`varying vec3 vSkyDir;void main(){
+ float h=clamp(vSkyDir.y*.5+.5,0.0,1.0);
+ vec3 horizon=vec3(.76,.66,.54),midSky=vec3(.68,.69,.67),zenith=vec3(.34,.43,.48);
+ vec3 sky=mix(horizon,midSky,smoothstep(.02,.38,h));sky=mix(sky,zenith,smoothstep(.38,.98,h));
+ vec3 sunDir=normalize(vec3(-.48,.62,.42));float sun=max(dot(normalize(vSkyDir),sunDir),0.0);
+ sky+=vec3(1.0,.72,.43)*pow(sun,220.0)*1.5;sky+=vec3(.95,.72,.5)*pow(sun,18.0)*.16;
+ gl_FragColor=vec4(sky,1.0);
+ }`
+}));skyDome.frustumCulled=false;skyDome.renderOrder=-1000;scene.add(skyDome);
+
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 renderer.shadowMap.enabled=!mobile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const hemi=new THREE.HemisphereLight(0xdde5e6,0x76604b,2.05);realSite.add(hemi);
