@@ -288,19 +288,20 @@ for(let i=0;i<70;i++){const a=rand()*Math.PI*2,r=27+rand()*25;ellipse(Math.cos(a
 const colors=[ink,mid,ghost];
 const materials=[];
 for(let w=0;w<3;w++){
- const data=batches[w],positions=[],seeds=[],alphas=[],delays=[];
- for(let i=0;i<data.length;i+=9){
+ const data=batches[w],positions=[],seeds=[],alphas=[],delays=[],winds=[];
+ for(let i=0;i<data.length;i+=10){
   positions.push(...data.slice(i,i+6));
-  seeds.push(data[i+6],data[i+6]);alphas.push(data[i+7],data[i+7]);delays.push(data[i+8],data[i+8]);
+  seeds.push(data[i+6],data[i+6]);alphas.push(data[i+7],data[i+7]);delays.push(data[i+8],data[i+8]);winds.push(data[i+9],data[i+9]);
  }
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geo.setAttribute('aSeed',new THREE.Float32BufferAttribute(seeds,1));
  geo.setAttribute('aAlpha',new THREE.Float32BufferAttribute(alphas,1));
  geo.setAttribute('aDelay',new THREE.Float32BufferAttribute(delays,1));
+ geo.setAttribute('aWind',new THREE.Float32BufferAttribute(winds,1));
  const mat=new THREE.ShaderMaterial({
   transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uCamera:{value:new THREE.Vector3()},uReveal:{value:1},uColor:{value:colors[w]},uFog:{value:260}},
-  vertexShader:`attribute float aSeed; attribute float aAlpha; attribute float aDelay;
+  vertexShader:`attribute float aSeed; attribute float aAlpha; attribute float aDelay; attribute float aWind;
    uniform float uTime; uniform vec3 uCamera; uniform float uReveal; uniform float uFog;
    varying float vAlpha; varying float vReveal;
    void main(){
