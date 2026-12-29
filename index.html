@@ -35,170 +35,243 @@ button{border:1px solid rgba(131,181,198,.55);background:rgba(8,26,38,.8);color:
 <script type="module">
 import * as THREE from 'three';
 
+// Shared sketch renderer: subdivided, multi-pass strokes are merged into
+// three weight-class buffers. No per-stroke THREE.Line objects are created.
+const DETAIL_LEVEL=matchMedia('(max-width:700px)').matches?.62:1;
+const MAX_SEGMENTS=150000;
 const canvas=document.querySelector('#world');
 const mobile=matchMedia('(max-width:700px)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,alpha:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.25:1.65));
 renderer.setSize(innerWidth,innerHeight);
-const scene=new THREE.Scene();
-scene.background=new THREE.Color('#07111b');
-scene.fog=new THREE.FogExp2('#07111b',.0025);
-const camera=new THREE.PerspectiveCamera( sixty(),innerWidth/innerHeight,.08,1100);
-function sixty(){return 58}
-const ink=new THREE.LineBasicMaterial({color:'#a9d3df',transparent:true,opacity:.88});
-const fine=new THREE.LineBasicMaterial({color:'#638d9d',transparent:true,opacity:.62});
-const accent=new THREE.LineBasicMaterial({color:'#d4e8ec',transparent:true,opacity:.95});
-const dim=new THREE.LineBasicMaterial({color:'#385b6c',transparent:true,opacity:.52});
-const group=new THREE.Group();scene.add(group);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#07111b');scene.fog=new THREE.FogExp2('#07111b',.0021);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.08,1100);
+const ink=new THREE.Color('#a9d3df'),mid=new THREE.Color('#638d9d'),ghost=new THREE.Color('#385b6c');
 const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+let seedState=92731;
+function rand(){seedState=(seedState*1664525+1013904223)>>>0;return seedState/4294967296}
+const batches=[[],[],[]]; // primary, secondary, construction
+let segmentTotal=0;
+let activeScene=0;
+function sketchLine(points,weightClass=1,options={}){
+ if(points.length<2||segmentTotal>=MAX_SEGMENTS)return;
+ const weight=Math.max(0,Math.min(2,weightClass|0));
+ const passes=options.passes??(weight===0?3:2);
+ const subdivisions=Math.max(8,Math.min(16,options.subdivisions||10));
+ const delayBase=options.delay??0;
+ const clusterJitter=rand()*.035;
+ const size=options.size||1;
+ for(let pass=0;pass<passes;pass++){
+  const passSeed=rand()*1000;
+  const opacity=pass===0?1:(pass===1?.35:.25);
+  for(let edge=0;edge<points.length-1;edge++){
+   const a=points[edge],b=points[edge+1];
+   const steps=Math.max(1,Math.ceil(subdivisions* a.distanceTo(b)/Math.max(1,options.unit||8)));
+   let previous=null;
+   for(let j=0;j<=steps;j++){
+    const t=j/steps;
+    const p=a.clone().lerp(b,t);
+    const n=options.wobble??(.0035*size);
+    const phase=passSeed+edge*17+j*2.31;
+    p.x+=Math.sin(phase*1.71)*n+(rand()-.5)*n*.55;
+    p.y+=Math.sin(phase*2.13+1.4)*n+(rand()-.5)*n*.55;
+    p.z+=Math.cos(phase*1.37)*n+(rand()-.5)*n*.55;
+    if(previous){
+     if(segmentTotal>=MAX_SEGMENTS)break;
+     const arr=batches[weight];
+     // Each segment stores duplicated endpoint attributes for a shared shader.
+     arr.push(previous.x,previous.y,previous.z,p.x,p.y,p.z,
+       passSeed+edge*11+j,opacity,delayBase+clusterJitter+rand()*.018);
+     segmentTotal++;
+    }
+    previous=p;
+   }
+  }
+ }
+}
+function poly(points,w=1,o={}){sketchLine(points.map(p=>Array.isArray(p)?v(...p):p),w,o)}
+function rect(x1,z1,x2,z2,y,w=1,o={}){poly([[x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2],[x1,y,z1]],w,o)}
+function ellipse(cx,cy,cz,rx,rz,yaw=0,w=2,o={}){
+ const pts=[];for(let i=0;i<=36;i++){const a=i/36*Math.PI*2,x=Math.cos(a)*rx,z=Math.sin(a)*rz;pts.push([cx+x*Math.cos(yaw)-z*Math.sin(yaw),cy,cz+x*Math.sin(yaw)+z*Math.cos(yaw)])}poly(pts,w,o);
+}
+function hatch(a,b,count=8,w=2){
+ for(let i=0;i<count;i++){const t=(i+.5)/count;poly([[a[0]+(b[0]-a[0])*t,a[1],a[2]],[a[0]+(b[0]-a[0])*t+(b[2]-a[2])*.18,a[1]+.02,a[2]+(b[2]-a[2])*t]],w,{passes:1,subdivisions:8})}
+}
 
-function line(points,material=ink,parent=group){
- const g=new THREE.BufferGeometry().setFromPoints(points);
- const l=new THREE.Line(g,material);parent.add(l);return l;
-}
-function segments(points,material=ink,parent=group){
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
- const l=new THREE.LineSegments(g,material);parent.add(l);return l;
-}
-function boxWire(w,h,d,x,y,z,material=ink,parent=group){
- const e=new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d));
- const l=new THREE.LineSegments(e,material);l.position.set(x,y,z);parent.add(l);return l;
-}
-function cylinderWire(rt,rb,h,x,y,z,material=ink,parent=group,radial=10){
- const e=new THREE.EdgesGeometry(new THREE.CylinderGeometry(rt,rb,h,radial,1,false));
- const l=new THREE.LineSegments(e,material);l.position.set(x,y,z);parent.add(l);return l;
-}
-function coneWire(r,h,x,y,z,material=fine,parent=group){
- const e=new THREE.EdgesGeometry(new THREE.ConeGeometry(r,h,7,1));
- const l=new THREE.LineSegments(e,material);l.position.set(x,y,z);parent.add(l);return l;
-}
-
-// Drafting ground: long perspective grid and site datum lines.
-const groundPts=[];
+// 01 — LAND: drafting grid, topographic contours, cross-hatching and forest.
 for(let i=-22;i<=22;i++){
- const p=i*10;
- groundPts.push(-240,.015,p,240,.015,p,p,.015,-240,p,.015,240);
+ const p=i*10;poly([[-240,.015,p],[240,.015,p]],2,{passes:1});
+ poly([[p,.016,-240],[p,.016,240]],2,{passes:1});
 }
-segments(groundPts,dim);
-const siteOutline=[v(-22,.04,-22),v(22,.04,-22),v(22,.04,22),v(-22,.04,22),v(-22,.04,-22)];
-line(siteOutline,accent);
-for(let i=-20;i<=20;i+=5)line([v(i,.05,-22),v(i,.05,22)],dim);
-
-// Forest: each tree is an actual 3D outline, not a textured or filled object.
-const treeGroup=new THREE.Group();scene.add(treeGroup);
-const treeCount=mobile?180:330;
-const treeItems=[];
+rect(-22,-22,22,22,.05,0,{passes:3});
+for(let ring=0;ring<9;ring++){
+ const pts=[],rx=20+ring*4.7,rz=15+ring*5.1;
+ for(let j=0;j<=80;j++){const a=j/80*Math.PI*2,noise=1+.055*Math.sin(a*5+ring)*Math.cos(a*3-ring);pts.push([Math.cos(a)*rx*noise,.035+ring*.001,Math.sin(a)*rz*noise])}
+ poly(pts,2,{passes:2,subdivisions:8,wobble:.035});
+}
+for(let patch=0;patch<14;patch++){
+ const x=(rand()-.5)*170,z=(rand()-.5)*170;
+ for(let k=0;k<5;k++)poly([[x+k*.7,.04,z],[x+4+k*.7,.04,z+5]],2,{passes:1});
+}
+const treeCount=Math.floor((mobile?180:330)*DETAIL_LEVEL);
 for(let i=0;i<treeCount;i++){
- const a=Math.random()*Math.PI*2,r=30+Math.sqrt(Math.random())*160;
- const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const a=rand()*Math.PI*2,r=30+Math.sqrt(rand())*160,x=Math.cos(a)*r,z=Math.sin(a)*r;
  if(Math.abs(x)<25&&Math.abs(z)<25)continue;
- const s=.72+Math.random()*.8, h=5.2*s;
- const tg=new THREE.Group();tg.position.set(x,0,z);tg.rotation.y=Math.random()*Math.PI;treeGroup.add(tg);
- cylinderWire(.13*s,.22*s,1.8*s,0,.9*s,0,fine,tg,6);
- const crown=coneWire(1.65*s,4.7*s,0,3.65*s,0,ink,tg);
- coneWire(1.1*s,3.1*s,0,4.55*s,0,fine,tg);
- treeItems.push({g:tg,x,z});
+ const s=.72+rand()*.8,h=5.2*s;
+ // Trunk lattice and two individually outlined canopy tiers.
+ poly([[x,0,z],[x,.9*s,z],[x,1.8*s,z]],1,{size:s});
+ for(let k=0;k<4;k++){const q=k*Math.PI/2+rand()*.25;poly([[x,.45*s,z],[x+Math.cos(q)*.65*s,1.3*s,z+Math.sin(q)*.65*s],[x+Math.cos(q)*1.25*s,2.1*s,z+Math.sin(q)*1.25*s]],1,{size:s})}
+ for(const tier of [0,1]){
+  const base=1.4*s+tier*1.75*s,rad=(1.55-tier*.48)*s,top=base+2.9*s;
+  const ring=[];for(let j=0;j<=16;j++){const q=j/16*Math.PI*2;ring.push([x+Math.cos(q)*rad,base,z+Math.sin(q)*rad])}
+  poly(ring,0,{size:s});
+  for(let k=0;k<8;k++){const q=k*Math.PI/4;poly([[x,top,z],[x+Math.cos(q)*rad,base,z+Math.sin(q)*rad]],1,{size:s})}
+ }
+ ellipse(x,.035,z,1.1*s,.75*s,rand()*Math.PI,2,{passes:1});
+ for(let k=0;k<3;k++){const q=rand()*Math.PI*2;poly([[x,2*s,z],[x+Math.cos(q)*2*s,3.2*s,z+Math.sin(q)*2*s]],2,{passes:1})}
 }
 
-// A lightly drawn access road and fence.
-for(let side of [-1,1])line([v(-40,.04,side*150),v(-40,.04,-side*150)],fine);
-for(let i=0;i<28;i++){
- const a=i/28*Math.PI*2,x=Math.cos(a)*24,z=Math.sin(a)*24;
- line([v(x,0,z),v(x,2.1,z)],fine);
+// 02 — SITE: stepped excavation, cut-face hatching, stakes and dimensions.
+rect(-24,-24,24,24,.06,0,{passes:2});
+for(let d=0;d<3;d++)rect(-18+d*2,-18+d*2,18-d*2,18-d*2,-.12-d*.72,d===2?0:1);
+for(let side=0;side<4;side++)for(let k=0;k<22;k++){
+ const t=-16+k*1.5;
+ if(side===0)poly([[t,-.2,-18],[t+1,-1.55,-16]],2,{passes:1});
+ if(side===1)poly([[18,-.2,t],[16,-1.55,t+1]],2,{passes:1});
+ if(side===2)poly([[t,-.2,18],[t+1,-1.55,16]],2,{passes:1});
+ if(side===3)poly([[-18,-.2,t],[-16,-1.55,t+1]],2,{passes:1});
 }
-const fencePts=[];for(let i=0;i<28;i++){const a=i/28*Math.PI*2,b=(i+1)/28*Math.PI*2;
- fencePts.push(Math.cos(a)*24,2.1,Math.sin(a)*24,Math.cos(b)*24,2.1,Math.sin(b)*24)}
-segments(fencePts,dim);
+for(let x=-24;x<=24;x+=6)for(let z of [-24,24]){poly([[x,0,z],[x,.8,z]],1,{passes:1});poly([[x-.35,.4,z],[x+.35,.4,z]],0,{passes:1})}
+for(let z=-24;z<=24;z+=6)for(let x of [-24,24]){poly([[x,0,z],[x,.8,z]],1,{passes:1});poly([[x,.4,z-.35],[x,.4,z+.35]],0,{passes:1})}
+// Dashed site perimeter and dimension arrows/ticks.
+for(let side=0;side<4;side++)for(let k=0;k<12;k++){
+ const a=k/12,b=(k+.55)/12;
+ const p=(t)=>side===0?[-27+54*t,.08,-27]:side===1?[27,.08,-27+54*t]:side===2?[27-54*t,.08,27]:[-27,.08,27-54*t];
+ poly([p(a),p(b)],1,{passes:1});
+}
+poly([[-30,.12,-32],[30,.12,-32]],1,{passes:1});poly([[-30,.12,-32],[-30,.12,-31],[ -30,.12,-33]],0,{passes:1});poly([[30,.12,-32],[30,.12,-31],[30,.12,-33]],0,{passes:1});
+for(let x=-30;x<=30;x+=5)poly([[x,.12,-32.5],[x,.12,-31.5]],1,{passes:1});
 
-// Excavation perimeter, stepped retaining edges, piles and a dense rebar raft.
-const excavation=new THREE.Group();scene.add(excavation);
-boxWire(36,.08,36,0,-.05,0,accent,excavation);
-boxWire(32,1.5,32,0,-.8,0,fine,excavation);
-boxWire(29,.08,29,0,-1.58,0,ink,excavation);
-for(let i=-13;i<=13;i+=3.25){
- line([v(i,-1.55,-13),v(i,-1.55,13)],fine,excavation);
- line([v(-13,-1.55,i),v(13,-1.55,i)],fine,excavation);
-}
-for(let i=-12;i<=12;i+=6)for(let j=-12;j<=12;j+=6){
- cylinderWire(.3,.3,5,i,-3.9,j,fine,excavation,8);
- line([v(i,-6.4,j),v(i,-1.35,j)],accent,excavation);
-}
-// Rebar cages, column starter bars and tie lines.
-const rebar=new THREE.Group();scene.add(rebar);
+// 03 — FOUNDATION: pile reinforcement, formwork, pile caps and a drawn truck.
+const pilePoints=[];
 for(let x=-12;x<=12;x+=6)for(let z=-12;z<=12;z+=6){
- const cage=[];
- for(let k=0;k<4;k++){const a=k*Math.PI/2+.2,xx=x+Math.cos(a)*.48,zz=z+Math.sin(a)*.48;
- cage.push(xx,-1.5,zz,xx,2.6,zz)}
- for(let y=-1;y<=2;y+=.65)for(let k=0;k<4;k++){
-  const a=k*Math.PI/2+.2,b=(k+1)*Math.PI/2+.2;
-  cage.push(x+Math.cos(a)*.48,y,z+Math.sin(a)*.48,x+Math.cos(b)*.48,y,z+Math.sin(b)*.48)
+ const radius=.42;
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;poly([[x+Math.cos(a)*radius,-6.5,z+Math.sin(a)*radius],[x+Math.cos(a)*radius,1.8,z+Math.sin(a)*radius]],1,{passes:2})}
+ for(let y=-6.2;y<=1.6;y+=.48){const ring=[];for(let k=0;k<=16;k++){const a=k/16*Math.PI*2;ring.push([x+Math.cos(a)*radius,y,z+Math.sin(a)*radius])}poly(ring,1,{passes:1,subdivisions:8})}
+ const helix=[];for(let k=0;k<=100;k++){const t=k/100,a=t*Math.PI*12;helix.push([x+Math.cos(a)*.48,-6.3+t*7.8,z+Math.sin(a)*.48])}poly(helix,2,{passes:1,wobble:.012});
+ pilePoints.push([x,z]);
+}
+for(let y=-1.5;y<=2.5;y+=.65)for(let x=-12;x<=12;x+=6)poly([[x-.55,y,-12],[x+.55,y,-12]],0,{passes:1});
+for(let x=-13;x<=13;x+=3.25)poly([[x,-1.55,-13],[x,-1.55,13]],1,{passes:1});
+for(let z=-13;z<=13;z+=3.25)poly([[-13,-1.55,z],[13,-1.55,z]],1,{passes:1});
+// Formwork panel seams and cap grid.
+for(let x=-15;x<=15;x+=3)rect(x-1.45,-15,x+1.45,15,-1.62,2,{passes:1});
+for(let x=-12;x<=12;x+=6)for(let z=-12;z<=12;z+=6)rect(x-1.2,z-1.2,x+1.2,z+1.2,-1.42,0,{passes:2});
+// Truck: chassis, cab, eight-spoke wheels, exhaust, jib and hanging cables.
+function truck(x,z,s=1){
+ const P=(a,b,c)=>[x+a*s,b*s,z+c*s];
+ poly([P(-3,.8,-1),P(3,.8,-1),P(3,.8,1),P(-3,.8,1),P(-3,.8,-1)],0);
+ poly([P(-3,1,-1),P(3,1,-1),P(3,1,1),P(-3,1,1),P(-3,1,-1)],1);
+ poly([P(-2.7,1,-.9),P(-2.7,2.8,-.9),P(-.8,2.8,-.9),P(-.8,1,-.9)],0);
+ poly([P(-2.7,1,.9),P(-2.7,2.8,.9),P(-.8,2.8,.9),P(-.8,1,.9)],1);
+ poly([P(-2.7,2.8,-.9),P(-.8,2.8,-.9),P(-.8,2.8,.9),P(-2.7,2.8,.9),P(-2.7,2.8,-.9)],1);
+ for(const wx of [-2,2])for(const wz of [-1.12,1.12]){
+  ellipse(x+wx*s,.58*s,z+wz*s,.57*s,.57*s,0,0,{passes:2});
+  for(let k=0;k<8;k++){const a=k*Math.PI/4;poly([[x+wx*s,.58*s,z+wz*s],[x+(wx+Math.cos(a)*.5)*s,.58*s,z+(wz+Math.sin(a)*.5)*s]],1,{passes:1})}
  }
- segments(cage,accent,rebar);
+ poly([P(-.5,1.1,0),P(.5,3.6,0),P(2.5,5,0),P(5.3,5,0)],0);
+ poly([P(.5,3.6,0),P(2.2,3.2,0),P(4.2,3.2,0)],1);
+ poly([P(5.3,5,0),P(5.3,1.4,0)],2,{passes:2});
+ poly([P(5.1,1.4,0),P(5.5,1.4,0)],1);
+ poly([P(-2.5,2.8,-.8),P(-2.5,3.5,-.8),P(-2.2,3.5,-.8)],2,{passes:1});
 }
+truck(-10,12,1.1);truck(12,-10,.9);
 
-// Machines as outlined engineering silhouettes, with wheels, cabins and articulated arms.
-function machine(x,z,scale=1,kind=0){
- const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);scene.add(g);
- boxWire(4.8,1.25,2.5,0,1,0,ink,g);
- boxWire(2.0,1.65,1.9,-.65,2.35,0,accent,g);
- boxWire(1.5,.95,1.72,-.65,2.4,0,fine,g);
- for(const wx of [-1.55,1.55])for(const wz of [-1.12,1.12])cylinderWire(.68,.68,.34,wx,.62,wz,ink,g,10).rotation.x=Math.PI/2;
- line([v(1.6,1.5,0),v(2.5,3.6,0),v(3.8,4.8,0)],accent,g);
- line([v(2.5,3.6,0),v(3.2,3.25,0),v(4.1,3.25,0)],fine,g);
- line([v(3.8,4.8,0),v(4.8,4.3,0),v(5.3,3.6,0)],ink,g);
- if(kind===1){cylinderWire(1.05,1.05,1.6,1.3,2.0,0,ink,g,12);line([v(.8,2.8,0),v(1.8,2.8,0)],fine,g)}
- return g;
-}
-machine(-11,12,1,0);machine(12,-10,.95,1);machine(-15,-12,.8,0);
-
-// 300-level tower: a single line buffer stores every storey, so the structure
-// can be revealed progressively while the camera physically travels inside it.
+// 04/05 — TOWER: 300 floors, bracing, core, facade mullions and landmark crown.
 const FLOORS=300,FH=.43,BASE=2.7;
-const towerPositions=[];
-const pushLine=(a,b)=>towerPositions.push(a.x,a.y,a.z,b.x,b.y,b.z);
-const floorSizes=i=>8.8*(1-.34*Math.pow(i/FLOORS,1.15))*(i>90?.96:1)*(i>180?.94:1)*(i>250?.9:1);
+function floorSize(i){return 8.8*(1-.34*Math.pow(i/FLOORS,1.15))*(i>90?.96:1)*(i>180?.94:1)*(i>250?.9:1)}
 for(let i=0;i<FLOORS;i++){
- const y=BASE+i*FH,s=floorSizes(i),half=s/2,inner=s*.31/2;
- const corners=[[-half,-half],[half,-half],[half,half],[-half,half]];
- // Storey slab perimeter and secondary inner ring.
+ const y=BASE+i*FH,s=floorSize(i),h=s/2,inner=s*.31/2;
+ const c=[[-h,-h],[h,-h],[h,h],[-h,h]],core=[[-inner,-inner],[inner,-inner],[inner,inner],[-inner,inner]];
  for(let k=0;k<4;k++){
-  const a=corners[k],b=corners[(k+1)%4];
-  pushLine(v(a[0],y,a[1]),v(b[0],y,b[1]));
-  pushLine(v(a[0],y+.16,a[1]),v(b[0],y+.16,b[1]));
-  pushLine(v(a[0],y,a[1]),v(a[0],y+.16,a[1]));
-  const ix=[[-inner,-inner],[inner,-inner],[inner,inner],[-inner,inner]];
-  pushLine(v(ix[k][0],y,ix[k][1]),v(ix[(k+1)%4][0],y,ix[(k+1)%4][1]));
+  const a=c[k],b=c[(k+1)%4];
+  poly([[a[0],y,a[1]],[b[0],y,b[1]]],i%10===0?0:1,{passes:i%10===0?3:2,delay:.32+i/FLOORS*.65});
+  if(i%5===0)poly([[a[0],y,a[1]],[a[0],y+FH,a[1]]],0,{passes:2,delay:.32+i/FLOORS*.65});
+  if(i%3===0)poly([[a[0],y+.02,a[1]],[b[0],y+.02,b[1]]],2,{passes:1,delay:.32+i/FLOORS*.65});
+  poly([[core[k][0],y,core[k][1]],[core[(k+1)%4][0],y,core[(k+1)%4][1]]],1,{passes:1,delay:.32+i/FLOORS*.65});
  }
- // Four outer columns, four inner core columns and diagonal bracing.
- for(const [x,z] of corners){
-  pushLine(v(x,y,z),v(x,y+FH,z));
-  const next=corners[(corners.indexOf([x,z])+1)%4];
- }
- const c=[[-inner,-inner],[inner,-inner],[inner,inner],[-inner,inner]];
  for(let k=0;k<4;k++){
-  const [x,z]=c[k], [nx,nz]=c[(k+1)%4];
-  pushLine(v(x,y,z),v(x,y+FH,z));
-  pushLine(v(x,y,z),v(nx,y+FH,nz));
+  const a=c[k],b=c[(k+1)%4];
+  if(i%2===0)poly([[a[0],y,a[1]],[b[0],y+FH,b[1]]],1,{passes:1,delay:.32+i/FLOORS*.65});
+  if(i%10===0)poly([[a[0],y,a[1]],[a[0],y+FH*10,a[1]]],0,{passes:2,delay:.32+i/FLOORS*.65});
+ }
+ for(let k=0;k<4;k++){
+  const a=core[k],b=core[(k+1)%4];
+  poly([[a[0],y,a[1]],[a[0],y+FH,a[1]]],0,{passes:1,delay:.32+i/FLOORS*.65});
+ }
+ // Facade mullions and occasional ghost/drafting construction marks.
+ if(i%2===0){for(let k=0;k<4;k++){const a=c[k],b=c[(k+1)%4];for(let m=1;m<4;m++){const t=m/4;poly([[a[0]*(1-t)+b[0]*t,y,a[1]*(1-t)+b[1]*t],[a[0]*(1-t)+b[0]*t,y+FH,a[1]*(1-t)+b[1]*t]],2,{passes:1,delay:.32+i/FLOORS*.65})}}}
+ if(i%10===0){
+  const yy=y;
+  poly([[-h-1,yy,-h-1],[h+1,yy,-h-1]],0,{passes:2});
+  poly([[-h-1,yy-.4,-h-1],[-h-1,yy+.4,-h-1]],0,{passes:1});
+  // Level datum and small line-label surrogate marks.
+  for(let q=0;q<5;q++)poly([[h+1+q*.22,yy+q*.07,-h-1],[h+1.12+q*.22,yy+q*.07,-h-1]],2,{passes:1});
  }
 }
-const towerGeometry=new THREE.BufferGeometry();
-towerGeometry.setAttribute('position',new THREE.Float32BufferAttribute(towerPositions,3));
-const towerLines=new THREE.LineSegments(towerGeometry,ink);scene.add(towerLines);
-towerLines.geometry.setDrawRange(0,0);
-const towerSegmentCount=towerPositions.length/3;
+const topY=BASE+FLOORS*FH,topSize=floorSize(FLOORS-1);
+for(let i=0;i<12;i++){
+ const y=topY+i*.75,s=topSize*(1-i/15);
+ rect(-s/2,-s/2,s/2,s/2,y,0,{passes:2});
+}
+for(let k=0;k<8;k++){const a=k*Math.PI/4;poly([[Math.cos(a)*.5,topY,Math.sin(a)*.5],[Math.cos(a)*.08,topY+18,Math.sin(a)*.08]],0,{passes:2})}
+for(let k=0;k<8;k++){const a=k*Math.PI/4;poly([[Math.cos(a)*topSize/2,topY,Math.sin(a)*topSize/2],[0,topY+18,0]],2,{passes:1})}
+// Base plaza, double-line roads, plaza hatch and landscape dots.
+poly([[-55,.04,-38],[55,.04,-38],[55,.04,38],[-55,.04,38],[-55,.04,-38]],1);
+for(const z of [-48,-44,44,48])poly([[-80,.04,z],[80,.04,z]],1,{passes:2});
+for(const x of [-80,-76,76,80])poly([[x,.04,-50],[x,.04,50]],1,{passes:1});
+for(let x=-30;x<=30;x+=2)for(let z=-24;z<=24;z+=4)poly([[x,.05,z],[x+1.5,.05,z+2]],2,{passes:1});
+for(let i=0;i<70;i++){const a=rand()*Math.PI*2,r=27+rand()*25;ellipse(Math.cos(a)*r,.06,Math.sin(a)*r,.22,.22,0,2,{passes:1})}
 
-// Core shaft and crane are also line-only.
-const core=new THREE.Group();scene.add(core);
-for(let y=BASE;y<BASE+FLOORS*FH;y+=FH*5)boxWire(2.9,FH*5,2.9,0,y+FH*2.5,0,fine,core);
-const crane=new THREE.Group();scene.add(crane);
-line([v(-16,BASE+18,0),v(-16,BASE+42,0),v(-16,BASE+42,0),v(-16,BASE+42,0)],accent,crane);
-line([v(-16,BASE+42,0),v(12,BASE+42,0)],accent,crane);
-line([v(-16,BASE+42,0),v(-16,BASE+48,0)],fine,crane);
-line([v(10,BASE+42,0),v(10,BASE+33,0)],fine,crane);
-line([v(-16,BASE+18,0),v(-11,BASE+18,0)],fine,crane);
+// Build three merged buffers, each a single draw call with animated wobble,
+// per-stroke alpha, camera-distance fade and progressive per-cluster reveal.
+const colors=[ink,mid,ghost];
+const materials=[];
+for(let w=0;w<3;w++){
+ const data=batches[w],positions=[],seeds=[],alphas=[],delays=[];
+ for(let i=0;i<data.length;i+=9){
+  positions.push(...data.slice(i,i+6));
+  seeds.push(data[i+6],data[i+6]);alphas.push(data[i+7],data[i+7]);delays.push(data[i+8],data[i+8]);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setAttribute('aSeed',new THREE.Float32BufferAttribute(seeds,1));
+ geo.setAttribute('aAlpha',new THREE.Float32BufferAttribute(alphas,1));
+ geo.setAttribute('aDelay',new THREE.Float32BufferAttribute(delays,1));
+ const mat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uCamera:{value:new THREE.Vector3()},uReveal:{value:1},uColor:{value:colors[w]},uFog:{value:260}},
+  vertexShader:`attribute float aSeed; attribute float aAlpha; attribute float aDelay;
+   uniform float uTime; uniform vec3 uCamera; uniform float uReveal; uniform float uFog;
+   varying float vAlpha; varying float vReveal;
+   void main(){
+    vec3 p=position;
+    float n=0.0035;
+    p.x+=sin(aSeed*1.7+uTime*.32+p.y*.13)*n;
+    p.y+=sin(aSeed*2.1+uTime*.25+p.z*.11)*n;
+    p.z+=cos(aSeed*1.3+uTime*.29+p.x*.12)*n;
+    vec4 mv=modelViewMatrix*vec4(p,1.0);
+    float d=length(uCamera-p);
+    vAlpha=aAlpha*smoothstep(uFog, uFog*.12, d);
+    vReveal=step(aDelay,uReveal);
+    gl_Position=projectionMatrix*mv;
+   }`,
+  fragmentShader:`uniform vec3 uColor; varying float vAlpha; varying float vReveal;
+   void main(){if(vReveal<.5)discard;gl_FragColor=vec4(uColor,vAlpha);}`
+ });
+ materials.push(mat);scene.add(new THREE.LineSegments(geo,mat));
+}
 
-// Camera path is intentionally routed through the foundation grid, then the
-// central structural bay, then up the open 3D frame before the final reveal.
+// Existing camera choreography — same keyframes, scene boundaries and 20s runtime.
 const cameraKeys=[
  {t:0,p:v(-78,43,96),look:v(0,8,0)},
  {t:2.5,p:v(-45,29,62),look:v(0,5,0)},
@@ -206,7 +279,7 @@ const cameraKeys=[
  {t:6.3,p:v(-9,5,13),look:v(0,0,0)},
  {t:8.2,p:v(-5,2.5,5),look:v(0,2,0)},
  {t:10,p:v(-3,3.5,1.2),look:v(0,7,0)},
- {t:12,p:v(-2.1,15,0.8),look:v(0,23,0)},
+ {t:12,p:v(-2.1,15,.8),look:v(0,23,0)},
  {t:14,p:v(-1.8,43,.6),look:v(0,51,0)},
  {t:16,p:v(-1.4,82,.4),look:v(0,90,0)},
  {t:18,p:v(-5,112,14),look:v(0,75,0)},
@@ -232,7 +305,7 @@ const eyebrow=document.querySelector('#eyebrow'),headline=document.querySelector
 let start=performance.now(),lastStage=-1;
 const duration=20,smooth=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x)};
 function updateStory(t){
- const i=Math.min(4,stages.findIndex(s=>t>=s.at&&t<s.end)<0?4:stages.findIndex(s=>t>=s.at&&t<s.end));
+ const found=stages.findIndex(s=>t>=s.at&&t<s.end),i=found<0?4:found;
  if(i!==lastStage){const s=stages[i];eyebrow.textContent=s.eyebrow;headline.textContent=s.title;caption.textContent=s.caption;lastStage=i}
 }
 function frame(now){
@@ -240,15 +313,12 @@ function frame(now){
  let t=((now-start)/1000)%duration;
  if(now-start>duration*1000&&t<.04){start=now;t=0;lastStage=-1}
  updateStory(t);
- // Clear the tree outlines inside the site progressively.
- const clear=smooth((t-3.5)/2.2);
- for(const item of treeItems){if(Math.abs(item.x)<25&&Math.abs(item.z)<25)item.g.visible=clear<.98}
+ const reveal=smooth((t-3.1)/16.2);
  const build=smooth((t-9.6)/8.1);
- const visibleFloors=Math.floor(build*FLOORS);
- towerLines.geometry.setDrawRange(0,Math.min(towerSegmentCount,Math.floor(towerSegmentCount*visibleFloors/FLOORS)));
- core.visible=t>9.5;crane.visible=t>9.5;
- const {p,look}=sample(cameraKeys,t);
- camera.position.copy(p);camera.lookAt(look);
+ const {p,look}=sample(cameraKeys,t);camera.position.copy(p);camera.lookAt(look);
+ for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal}
+ // The tower's own lines are delayed into the ascent window via their per-line
+ // cluster timing; the global reveal continues to draw the surrounding sketch.
  renderer.render(scene,camera);
  document.querySelector('#bar').style.width=(t/duration*100)+'%';
  document.querySelector('#time').textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:20';
