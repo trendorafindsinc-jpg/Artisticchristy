@@ -37,7 +37,8 @@ import * as THREE from 'three';
 
 // Shared sketch renderer: subdivided, multi-pass strokes are merged into
 // three weight-class buffers. No per-stroke THREE.Line objects are created.
-const detailLevel=1; // Tune to 0.5, 1, or 1.5; mobile is capped at 0.5.\nconst DETAIL_LEVEL=matchMedia('(max-width:700px)').matches?0.5:detailLevel;
+const detailLevel=1; // Tune to 0.5, 1, or 1.5; mobile is capped at 0.5.
+const DETAIL_LEVEL=matchMedia('(max-width:700px)').matches?0.5:detailLevel;
 const MAX_SEGMENTS=150000;
 const canvas=document.querySelector('#world');
 const mobile=matchMedia('(max-width:700px)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
