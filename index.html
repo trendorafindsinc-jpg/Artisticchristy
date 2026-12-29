@@ -2104,37 +2104,6 @@
   environmentGroup.add(humanMesh);
   
   // ============================================================
-  // DISTANT SKYLINE SILHOUETTES
-  // ============================================================
-  const skylineGroup = new THREE.Group();
-  const skylineMat = new THREE.MeshBasicMaterial({
-    color: 0x6a5a4a,
-    transparent: true,
-    opacity: 0.45,
-    fog: true
-  });
-  
-  for (let i = 0; i < 20; i++) {
-    const angle = (i / 20) * Math.PI * 2;
-    const dist = 180 + Math.random() * 40;
-    const height = 15 + Math.random() * 40;
-    const width = 8 + Math.random() * 15;
-    
-    const building = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, width * 0.6),
-      skylineMat
-    );
-    building.position.set(
-      Math.cos(angle) * dist,
-      height / 2,
-      Math.sin(angle) * dist
-    );
-    building.rotation.y = angle;
-    skylineGroup.add(building);
-  }
-  environmentGroup.add(skylineGroup);
-  
-  // ============================================================
   // DUST / POLLEN PARTICLES
   // ============================================================
   const particleCount = 300;
