@@ -139,7 +139,7 @@ const branchMesh=new THREE.InstancedMesh(branchGeo,barkMats[1],branchCount);
 const canopyMeshes=leafMats.map(m=>new THREE.InstancedMesh(canopyGeo,m,canopyCount));
 const dummy=new THREE.Object3D();
 const upAxis=new THREE.Vector3(0,1,0);
-let trunkN=0,branchN=0,canopyN=0;
+let trunkN=0,branchN=0;const canopyCounts=leafMats.map(()=>0);
 const groveCenters=Array.from({length:11},()=>({x:(forestRng()-.5)*210,z:(forestRng()-.5)*210}));
 const treePositions=[];
 for(let tries=0;tries<18000&&treePositions.length<trunkCount;tries++){
@@ -192,16 +192,16 @@ for(let i=0;i<treePositions.length;i++){
   dummy.scale.set(scale*(.85+R()*.4),scale*(.7+R()*.45),scale*(.8+R()*.5));
   dummy.updateMatrix();
   const palette=tree.species===1?6:Math.floor(R()*6);
-  canopyMeshes[palette].setMatrixAt(canopyN,dummy.matrix);
-  canopyMeshes[palette].setColorAt(canopyN,new THREE.Color(canopyColors[palette]).multiplyScalar(.88+R()*.28));
-  canopyN++;
+  const ci=canopyCounts[palette]++;
+  canopyMeshes[palette].setMatrixAt(ci,dummy.matrix);
+  canopyMeshes[palette].setColorAt(ci,new THREE.Color(canopyColors[palette]).multiplyScalar(.88+R()*.28));
  }
 }
 trunkMesh.count=trunkN;branchMesh.count=branchN;
 trunkMesh.instanceMatrix.needsUpdate=true;branchMesh.instanceMatrix.needsUpdate=true;
 trunkMesh.castShadow=branchMesh.castShadow=!mobile;trunkMesh.receiveShadow=branchMesh.receiveShadow=true;
 forestEnvironment.add(trunkMesh,branchMesh);
-for(const mesh of canopyMeshes){mesh.count=canopyN;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobile;mesh.receiveShadow=true;forestEnvironment.add(mesh);}
+for(let i=0;i<canopyMeshes.length;i++){const mesh=canopyMeshes[i];mesh.count=canopyCounts[i];mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobile;mesh.receiveShadow=true;forestEnvironment.add(mesh);}
 
 // Uneven undergrowth: instanced grass tufts, low shrubs, stones and fallen limbs.
 const grassGeo=new THREE.ConeGeometry(.055,1,4);
@@ -210,13 +210,13 @@ const shrubMesh=new THREE.InstancedMesh(canopyGeo,leafMats[2],mobile?220:460);
 const rockGeo=new THREE.DodecahedronGeometry(1,0);
 const rockMesh=new THREE.InstancedMesh(rockGeo,rockMat,mobile?110:220);
 const fallenMesh=new THREE.InstancedMesh(branchGeo,woodMat,mobile?70:130);
-const grassCount=mobile?1250:2600,shrubCount=mobile?220:460,rockCount=mobile?110:220,fallenCount=mobile?70:130;
+const grassCount=mobile?1250:2600,shrubCount=mobile?220:460,rockCount=mobile?110:220,fallenCount=mobile?70:130;let grassN=0;
 for(let i=0;i<grassCount;i++){
  const x=(forestRng()-.5)*300,z=(forestRng()-.5)*300;
  if(Math.abs(x)<17&&Math.abs(z)<17)continue;
  dummy.position.set(x,terrainHeight(x,z)+.28,z);dummy.rotation.set((forestRng()-.5)*.18,forestRng()*Math.PI*2,(forestRng()-.5)*.2);
- const h=.22+forestRng()*.55;dummy.scale.set(.55+forestRng()*.7,h,.55+forestRng()*.7);dummy.updateMatrix();grassMesh.setMatrixAt(i,dummy.matrix);
- grassMesh.setColorAt(i,new THREE.Color([0x53683a,0x71844a,0x89905a][Math.floor(forestRng()*3)]));
+ const h=.22+forestRng()*.55;dummy.scale.set(.55+forestRng()*.7,h,.55+forestRng()*.7);dummy.updateMatrix();grassMesh.setMatrixAt(grassN,dummy.matrix);
+ grassMesh.setColorAt(grassN,new THREE.Color([0x53683a,0x71844a,0x89905a][Math.floor(forestRng()*3)]));grassN++;
 }
 for(let i=0;i<shrubCount;i++){
  const x=(forestRng()-.5)*290,z=(forestRng()-.5)*290;dummy.position.set(x,terrainHeight(x,z)+.5,z);
@@ -230,6 +230,7 @@ for(let i=0;i<fallenCount;i++){
  const x=(forestRng()-.5)*290,z=(forestRng()-.5)*290,a=forestRng()*Math.PI*2,len=1.2+forestRng()*3.8,y=terrainHeight(x,z)+.12;
  addCylinderInstance(fallenMesh,i,new THREE.Vector3(x,y,z),new THREE.Vector3(x+Math.cos(a)*len,y+.05,z+Math.sin(a)*len),.045,.035);
 }
+grassMesh.count=grassN;
 for(const mesh of [grassMesh,shrubMesh,rockMesh,fallenMesh]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;forestEnvironment.add(mesh);}
 if(grassMesh.instanceColor)grassMesh.instanceColor.needsUpdate=true;
 
@@ -632,7 +633,7 @@ function frame(now){
  for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal;m.uniforms.uSketchOpacity.value=1-smooth((t-3.1)/4.6)}
  // The tower's own lines are delayed into the ascent window via their per-line
  // cluster timing; the global reveal continues to draw the surrounding sketch.
- const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:m===contactMat?.26:1);dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
+ const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:m===contactMat?.26:1);const forestFade=1-smooth((t-1.8)/3.7);for(const m of forestMaterials)m.opacity=forestFade*(m===forestParticleMat?.48:1);forestEnvironment.visible=forestFade>.002;forestParticles.rotation.y=now*.000025;dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
  document.querySelector('#bar').style.width=(t/duration*100)+'%';
  document.querySelector('#time').textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:20';
 }
