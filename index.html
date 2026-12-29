@@ -106,7 +106,7 @@ const forestEnvironment=new THREE.Group();
 forestEnvironment.name='procedural-forest-environment';
 scene.add(forestEnvironment);
 const forestMaterials=[];
-const forestMaterial=(color,roughness=.94)=>{const m=new THREE.MeshStandardMaterial({color,roughness,metalness:0,transparent:true,opacity:1});forestMaterials.push(m);return m;};
+const forestMaterial=(color,roughness=.94)=>{const m=new THREE.MeshStandardMaterial({color,roughness,metalness:0,transparent:true,opacity:1,depthWrite:false});forestMaterials.push(m);return m;};
 const barkMats=[
  forestMaterial(0x49372a),forestMaterial(0x624733),forestMaterial(0x76563a),
  forestMaterial(0x3f3028),forestMaterial(0x856448)
@@ -214,8 +214,8 @@ const grassCount=mobile?1250:2600,shrubCount=mobile?220:460,rockCount=mobile?110
 for(let i=0;i<grassCount;i++){
  const x=(forestRng()-.5)*300,z=(forestRng()-.5)*300;
  if(Math.abs(x)<17&&Math.abs(z)<17)continue;
- dummy.position.set(x,terrainHeight(x,z)+.28,z);dummy.rotation.set((forestRng()-.5)*.18,forestRng()*Math.PI*2,(forestRng()-.5)*.2);
- const h=.22+forestRng()*.55;dummy.scale.set(.55+forestRng()*.7,h,.55+forestRng()*.7);dummy.updateMatrix();grassMesh.setMatrixAt(grassN,dummy.matrix);
+ const h=.22+forestRng()*.55;dummy.position.set(x,terrainHeight(x,z)+h*.48,z);dummy.rotation.set((forestRng()-.5)*.18,forestRng()*Math.PI*2,(forestRng()-.5)*.2);
+ dummy.scale.set(.55+forestRng()*.7,h,.55+forestRng()*.7);dummy.updateMatrix();grassMesh.setMatrixAt(grassN,dummy.matrix);
  grassMesh.setColorAt(grassN,new THREE.Color([0x53683a,0x71844a,0x89905a][Math.floor(forestRng()*3)]));grassN++;
 }
 for(let i=0;i<shrubCount;i++){
@@ -500,8 +500,8 @@ for(let i=0;i<54;i++){
 }
 instancedBoxes(distantBuildings,edgeConcreteMat);
 // Replace the old cuboid tree silhouettes with tapered trunks and irregular crowns.
-const distantBarkMat=new THREE.MeshStandardMaterial({color:0x654a35,roughness:.98,transparent:true,opacity:0});realMaterials.push(distantBarkMat);
-const distantLeafMats=[0x36583a,0x4c6c40,0x637b48,0x78824c].map(color=>{const m=new THREE.MeshStandardMaterial({color,roughness:1,transparent:true,opacity:0});realMaterials.push(m);return m;});
+const distantBarkMat=new THREE.MeshStandardMaterial({color:0x654a35,roughness:.98,transparent:true,opacity:0,depthWrite:false});realMaterials.push(distantBarkMat);
+const distantLeafMats=[0x36583a,0x4c6c40,0x637b48,0x78824c].map(color=>{const m=new THREE.MeshStandardMaterial({color,roughness:1,transparent:true,opacity:0,depthWrite:false});realMaterials.push(m);return m;});
 const distantTreeCount=95,distantTrunkGeo=new THREE.CylinderGeometry(.12,.24,1,6);
 const distantCanopyGeo=new THREE.DodecahedronGeometry(1,1);
 const distantTrunks=new THREE.InstancedMesh(distantTrunkGeo,distantBarkMat,distantTreeCount);
