@@ -300,6 +300,18 @@ const vehicleMat=new THREE.MeshStandardMaterial({color:0xb17a35,roughness:.72,me
 const darkMat=new THREE.MeshStandardMaterial({color:0x292d2c,roughness:.85,metalness:.18});
 realMaterials.push(concreteMat,edgeConcreteMat,steelMat,rustMat,earthMat,gravelMat,glassMat,netMat,barrierMat,vehicleMat,darkMat);
 for(const m of realMaterials){m.transparent=true;m.opacity=0;m.depthWrite=false;}
+// Small generated surface texture: concrete pores, dust staining and subtle aggregate.
+function makeNoiseTexture(base,fleck,count=950){
+ const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
+ ctx.fillStyle=base;ctx.fillRect(0,0,128,128);
+ for(let i=0;i<count;i++){const x=Math.random()*128,y=Math.random()*128,r=.25+Math.random()*2.4;ctx.globalAlpha=.035+Math.random()*.16;ctx.fillStyle=fleck;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;for(let i=0;i<8;i++){ctx.globalAlpha=.025;ctx.fillStyle='#463e35';ctx.fillRect(Math.random()*128,Math.random()*128,4+Math.random()*28,1+Math.random()*5);}
+ ctx.globalAlpha=1;const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2,2);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+concreteMat.map=makeNoiseTexture('#aaa397','#514b43',1250);concreteMat.needsUpdate=true;
+earthMat.map=makeNoiseTexture('#80664c','#382c20',1600);earthMat.needsUpdate=true;
+gravelMat.map=makeNoiseTexture('#9a8061','#554331',1200);gravelMat.needsUpdate=true;
+
 function instancedBoxes(items,mat){
  if(!items.length)return null;
  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,items.length);
@@ -307,11 +319,11 @@ function instancedBoxes(items,mat){
  for(let i=0;i<items.length;i++){
   const q=items[i];dummy.position.set(q.x,q.y,q.z);dummy.rotation.set(q.rx||0,q.ry||0,q.rz||0);dummy.scale.set(q.w,q.h,q.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
  }
- mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;realSite.add(mesh);return mesh;
+ mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;realSite.add(mesh);return mesh;
 }
 function makeBox(x,y,z,w,h,d,mat,rx=0,ry=0,rz=0){return {x,y,z,w,h,d,rx,ry,rz,mat};}
 const slabs=[],columns=[],beams=[],coreWalls=[],rebar=[],scaffold=[],nets=[],glass=[],barriers=[],siteSteel=[],siteEarth=[],siteGravel=[],siteCabins=[],vehicles=[],vehicleWheels=[],craneParts=[];
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(520,520),earthMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;realSite.add(ground);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(520,520),earthMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;realSite.add(ground);
 const gravelPad=new THREE.Mesh(new THREE.PlaneGeometry(112,92),gravelMat);gravelPad.rotation.x=-Math.PI/2;gravelPad.position.set(0,-.08,0);realSite.add(gravelPad);
 // Excavation cut, pile caps, trench edges and compacted access lanes.
 instancedBoxes([
@@ -323,7 +335,7 @@ instancedBoxes([
 // Tower: full 300-storey concrete frame with slabs, columns, beams and core.
 for(let i=0;i<FLOORS;i++){
  const y=BASE+i*FH,s=floorSize(i),half=s/2,thick=i<24?.22:.16;
- slabs.push(makeBox(0,y,0,s,thick,s,concreteMat));
+ const opening=s*.76,strip=Math.max(.18,(s-opening)/2),offset=(s+opening)/4;slabs.push(makeBox(0,y,-offset,s,thick,strip,concreteMat),makeBox(0,y,offset,s,thick,strip,concreteMat),makeBox(-offset,y,0,strip,thick,opening,concreteMat),makeBox(offset,y,0,strip,thick,opening,concreteMat));
  for(const [x,z] of [[-half,-half],[half,-half],[half,half],[-half,half]]){
   columns.push(makeBox(x,y+FH*.5,z,.48,FH,.48,edgeConcreteMat));
   rebar.push(makeBox(x,y+FH*.5,z,.12,FH*.94,.12,rustMat));
@@ -415,6 +427,20 @@ const puddleMat=new THREE.MeshStandardMaterial({color:0x77898a,roughness:.16,met
 for(const [x,z,rx,rz] of [[-24,17,3,1.4],[23,-18,2.6,1.1],[7,31,2,1.2],[-34,-9,1.8,.9]]){
  const p=new THREE.Mesh(new THREE.CircleGeometry(1,24),puddleMat);p.rotation.x=-Math.PI/2;p.scale.set(rx,rz,1);p.position.set(x,.012,z);realSite.add(p);
 }
+
+// Hazy low-rise skyline and distant tree silhouettes frame the construction site.
+const distantBuildings=[],distantTreeTrunks=[],distantTreeCrowns=[];
+for(let i=0;i<54;i++){
+ const a=i/54*Math.PI*2,r=118+(i%7)*9,x=Math.cos(a)*r,z=Math.sin(a)*r,h=5+Math.random()*18,w=5+Math.random()*11;
+ distantBuildings.push(makeBox(x,h/2,z,w,h,w*.8,edgeConcreteMat));
+}
+for(let i=0;i<95;i++){
+ const a=Math.random()*Math.PI*2,r=105+Math.random()*90,x=Math.cos(a)*r,z=Math.sin(a)*r,h=4+Math.random()*5;
+ distantTreeTrunks.push(makeBox(x,h/2,z,.22,h,.22,steelMat));
+ distantTreeCrowns.push(makeBox(x,h+2,z,2.5+Math.random()*2,4+Math.random()*3,2.5+Math.random()*2,earthMat));
+}
+instancedBoxes(distantBuildings,edgeConcreteMat);instancedBoxes(distantTreeTrunks,steelMat);instancedBoxes(distantTreeCrowns,earthMat);
+
 // Sunlit dust motes, denser close to excavation; shader drift is deliberately subtle.
 const dustCount=mobile?360:850,dustPositions=new Float32Array(dustCount*3),dustSizes=new Float32Array(dustCount),dustSeed=new Float32Array(dustCount);
 for(let i=0;i<dustCount;i++){
@@ -523,7 +549,7 @@ function frame(now){
  updateStory(t);
  const reveal=smooth((t-.15)/2.8);
  const build=smooth((t-9.6)/8.1);
- const {p,look}=sample(cameraKeys,t);camera.position.copy(p);camera.lookAt(look);
+ const {p,look}=sample(cameraKeys,t);camera.position.copy(p);camera.lookAt(look);scene.fog.density=.0085+.003*smooth((p.y-38)/82);
  for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal;m.uniforms.uSketchOpacity.value=1-smooth((t-3.1)/4.6)}
  // The tower's own lines are delayed into the ascent window via their per-line
  // cluster timing; the global reveal continues to draw the surrounding sketch.
