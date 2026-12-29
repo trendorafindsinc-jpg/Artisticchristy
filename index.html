@@ -347,12 +347,8 @@ for(let i=0;i<FLOORS;i++){
  }
 }
 const topY=BASE+FLOORS*FH,topSize=floorSize(FLOORS-1);
-for(let i=0;i<12;i++){
- const y=topY+i*.75,s=topSize*(1-i/15);
- rect(-s/2,-s/2,s/2,s/2,y,0,{passes:2});
-}
-for(let k=0;k<8;k++){const a=k*Math.PI/4;poly([[Math.cos(a)*.5,topY,Math.sin(a)*.5],[Math.cos(a)*.08,topY+18,Math.sin(a)*.08]],0,{passes:2})}
-for(let k=0;k<8;k++){const a=k*Math.PI/4;poly([[Math.cos(a)*topSize/2,topY,Math.sin(a)*topSize/2],[0,topY+18,0]],2,{passes:1})}
+rect(-topSize/2,-topSize/2,topSize/2,topSize/2,topY,0,{passes:2});
+for(let k=0;k<4;k++){const a=k*Math.PI/2;poly([[Math.cos(a)*topSize/2,topY,Math.sin(a)*topSize/2],[Math.cos(a)*topSize/2,topY+1.05,Math.sin(a)*topSize/2]],0,{passes:2})}
 // Base plaza, double-line roads, plaza hatch and landscape dots.
 poly([[-55,.04,-38],[55,.04,-38],[55,.04,38],[-55,.04,38],[-55,.04,-38]],1);
 for(const z of [-48,-44,44,48])poly([[-80,.04,z],[80,.04,z]],1,{passes:2});
@@ -483,7 +479,7 @@ function crane(cx,cz,height=42,jib=31){
  craneParts.push(makeBox(cx,height-5,cz-jib*.48,.07,10,.07,rustMat));
  craneParts.push(makeBox(cx,height-10,cz-jib*.48,.75,.5,.75,vehicleMat));
 }
-crane(-23,-5,46,34);crane(25,8,39,28);
+crane(-23,-5,13,12);crane(25,8,11,10);
 // Two procedural construction vehicles: bodies, cabs, chassis and wheels.
 for(const [x,z,scale] of [[-13,25,1.25],[17,-25,1],[31,22,.85]]){
  vehicles.push(makeBox(x,.95,z,5.2*scale,1.25*scale,2.3*scale,vehicleMat),makeBox(x-1.45*scale,1.9*scale,z,2.15*scale,1.1*scale,2.05*scale,glassMat));
