@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111b">
-<title>300 Storeys — 3D Wireframe Study</title>
+<title>300 Storeys — Construction Site Experience</title>
 <style>
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#dcebf0;background:#07111b}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#07111b}canvas{display:block;width:100%;height:100%;outline:0}
@@ -25,9 +25,9 @@ button{border:1px solid rgba(131,181,198,.55);background:rgba(8,26,38,.8);color:
 </style>
 </head>
 <body>
-<canvas id="world" aria-label="A continuous drone flight through a 3D architectural wireframe construction drawing"></canvas>
+<canvas id="world" aria-label="A continuous drone flight through a realistic 300-storey construction site"></canvas>
 <div id="hud"></div>
-<header id="top"><div class="brand">ARTISTIC CHRISTY<small>300 STOREYS · ARCHITECTURAL STUDY</small></div><div class="tag">3D WIREFRAME · CONCEPT PASS</div></header>
+<header id="top"><div class="brand">ARTISTIC CHRISTY<small>300 STOREYS · ACTIVE CONSTRUCTION</small></div><div class="tag">LIVE CONSTRUCTION · VISUAL STUDY</div></header>
 <main id="story" aria-live="polite"><div id="eyebrow">01 / THE LAND</div><h1 id="headline">A vision, drawn in space.</h1><p id="caption">A continuous flight through a construction site, represented entirely as a three-dimensional line drawing.</p></main>
 <div id="hint">Continuous camera flight · 300 levels</div>
 <footer id="bottom"><button id="replay" type="button">Replay drawing</button><div id="progress"><div id="bar"></div></div><span id="time">00:00 / 00:20</span></footer>
@@ -42,7 +42,7 @@ const DETAIL_LEVEL=matchMedia('(max-width:700px)').matches?0.5:detailLevel;
 const MAX_SEGMENTS=150000;
 const canvas=document.querySelector('#world');
 const mobile=matchMedia('(max-width:700px)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
-const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,alpha:false,powerPreference:'high-performance'});
+const renderer=(()=>{try{return new THREE.WebGLRenderer({canvas,antialias:!mobile,alpha:false,powerPreference:'high-performance'});}catch(error){const fallback=document.createElement('div');fallback.setAttribute('role','status');fallback.style.cssText='position:fixed;inset:0;display:grid;place-items:center;padding:28px;text-align:center;background:#c3a98a;color:#332b23;font:600 15px/1.6 system-ui;';fallback.textContent='This construction experience needs WebGL. Please enable hardware acceleration or open it in a browser that supports WebGL.';canvas.replaceWith(fallback);return {setPixelRatio(){},setSize(){},render(){},outputColorSpace:null,toneMapping:null,shadowMap:{enabled:false},};}})();
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.25:1.65));
 renderer.setSize(innerWidth,innerHeight);
 const scene=new THREE.Scene();scene.background=new THREE.Color('#07111b');scene.fog=new THREE.FogExp2('#07111b',.0021);
@@ -283,6 +283,163 @@ for(const x of [-80,-76,76,80])poly([[x,.04,-50],[x,.04,50]],1,{passes:1});
 for(let x=-30;x<=30;x+=2)for(let z=-24;z<=24;z+=4)poly([[x,.05,z],[x+1.5,.05,z+2]],2,{passes:1});
 for(let i=0;i<70;i++){const a=rand()*Math.PI*2,r=27+rand()*25;ellipse(Math.cos(a)*r,.06,Math.sin(a)*r,.22,.22,0,2,{passes:1})}
 
+
+// REAL CONSTRUCTION PASS — procedural PBR geometry layered over the retained drawing.
+const realSite=new THREE.Group();scene.add(realSite);
+const realMaterials=[];
+const concreteMat=new THREE.MeshStandardMaterial({color:0xaaa397,roughness:.94,metalness:.02});
+const edgeConcreteMat=new THREE.MeshStandardMaterial({color:0x77736d,roughness:.9});
+const steelMat=new THREE.MeshStandardMaterial({color:0x655b4e,roughness:.78,metalness:.62});
+const rustMat=new THREE.MeshStandardMaterial({color:0x754b34,roughness:.88,metalness:.42});
+const earthMat=new THREE.MeshStandardMaterial({color:0x80664c,roughness:1});
+const gravelMat=new THREE.MeshStandardMaterial({color:0x9a8061,roughness:1});
+const glassMat=new THREE.MeshStandardMaterial({color:0x66838a,roughness:.22,metalness:.28,transparent:true,opacity:0,depthWrite:false});
+const netMat=new THREE.MeshStandardMaterial({color:0x9aab8b,roughness:1,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+const barrierMat=new THREE.MeshStandardMaterial({color:0xb4a58d,roughness:.92});
+const vehicleMat=new THREE.MeshStandardMaterial({color:0xb17a35,roughness:.72,metalness:.12});
+const darkMat=new THREE.MeshStandardMaterial({color:0x292d2c,roughness:.85,metalness:.18});
+realMaterials.push(concreteMat,edgeConcreteMat,steelMat,rustMat,earthMat,gravelMat,glassMat,netMat,barrierMat,vehicleMat,darkMat);
+for(const m of realMaterials){m.transparent=true;m.opacity=0;m.depthWrite=false;}
+function instancedBoxes(items,mat){
+ if(!items.length)return null;
+ const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,items.length);
+ const dummy=new THREE.Object3D();
+ for(let i=0;i<items.length;i++){
+  const q=items[i];dummy.position.set(q.x,q.y,q.z);dummy.rotation.set(q.rx||0,q.ry||0,q.rz||0);dummy.scale.set(q.w,q.h,q.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+ }
+ mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;realSite.add(mesh);return mesh;
+}
+function makeBox(x,y,z,w,h,d,mat,rx=0,ry=0,rz=0){return {x,y,z,w,h,d,rx,ry,rz,mat};}
+const slabs=[],columns=[],beams=[],coreWalls=[],rebar=[],scaffold=[],nets=[],glass=[],barriers=[],siteSteel=[],siteEarth=[],siteGravel=[],siteCabins=[],vehicles=[],vehicleWheels=[],craneParts=[];
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(520,520),earthMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;realSite.add(ground);
+const gravelPad=new THREE.Mesh(new THREE.PlaneGeometry(112,92),gravelMat);gravelPad.rotation.x=-Math.PI/2;gravelPad.position.set(0,-.08,0);realSite.add(gravelPad);
+// Excavation cut, pile caps, trench edges and compacted access lanes.
+instancedBoxes([
+ makeBox(-19,-.45,0,1.1,1.3,35,edgeConcreteMat),makeBox(19,-.45,0,1.1,1.3,35,edgeConcreteMat),
+ makeBox(0,-.45,-19,39,1.3,1.1,edgeConcreteMat),makeBox(0,-.45,19,39,1.3,1.1,edgeConcreteMat),
+ makeBox(-26,-.02,0,5,.22,60,gravelMat),makeBox(26,-.02,0,5,.22,60,gravelMat),
+ makeBox(0,-.04,-29,70,.18,5,gravelMat),makeBox(0,-.04,29,70,.18,5,gravelMat)
+],edgeConcreteMat);
+// Tower: full 300-storey concrete frame with slabs, columns, beams and core.
+for(let i=0;i<FLOORS;i++){
+ const y=BASE+i*FH,s=floorSize(i),half=s/2,thick=i<24?.22:.16;
+ slabs.push(makeBox(0,y,0,s,thick,s,concreteMat));
+ for(const [x,z] of [[-half,-half],[half,-half],[half,half],[-half,half]]){
+  columns.push(makeBox(x,y+FH*.5,z,.48,FH,.48,edgeConcreteMat));
+  rebar.push(makeBox(x,y+FH*.5,z,.12,FH*.94,.12,rustMat));
+ }
+ const inner=s*.31/2,iw= Math.max(.22,inner*2);
+ coreWalls.push(makeBox(0,y+FH*.5,-inner,iw,FH,.22,concreteMat),makeBox(0,y+FH*.5,inner,iw,FH,.22,concreteMat),
+                makeBox(-inner,y+FH*.5,0,.22,FH,iw,concreteMat),makeBox(inner,y+FH*.5,0,.22,FH,iw,concreteMat));
+ for(const [x,z,axis] of [[0,-half,0],[half,0,Math.PI/2],[0,half,0],[-half,0,Math.PI/2]]){
+  beams.push(makeBox(x,y+FH*.35,z,s,.24,.34,edgeConcreteMat,0,axis,0));
+ }
+ // Finished glazed podium floors, with a concrete frame above.
+ if(i<22){
+  const g=half-.12;
+  glass.push(makeBox(0,y+FH*.48,-g,s-.5,FH*.72,.035,glassMat),makeBox(0,y+FH*.48,g,s-.5,FH*.72,.035,glassMat),
+             makeBox(-g,y+FH*.48,0,.035,FH*.72,s-.5,glassMat),makeBox(g,y+FH*.48,0,.035,FH*.72,s-.5,glassMat));
+ }
+ // Scaffolding, guard rails and green safety mesh on active lower/mid levels.
+ if(i<32&&i%2===0){
+  const out=half+.85;
+  for(const [x,z] of [[-out,-out],[out,-out],[out,out],[-out,out]]){
+   scaffold.push(makeBox(x,y+FH,z,.09,FH*2,.09,steelMat));
+  }
+  for(const z of [-out,out])scaffold.push(makeBox(0,y+FH*1.8,z,s+1.7,.075,.075,steelMat));
+  for(const x of [-out,out])scaffold.push(makeBox(x,y+FH*1.8,0,.075,.075,s+1.7,steelMat));
+  if(i<18){nets.push(makeBox(0,y+FH,-out,s+1.8,FH*1.8,.025,netMat),makeBox(0,y+FH,out,s+1.8,FH*1.8,.025,netMat));}
+ }
+}
+// Dense rebar cages and formwork on the unfinished uppermost floors.
+for(let level=FLOORS-10;level<FLOORS;level++){
+ const y=BASE+level*FH,half=floorSize(level)/2;
+ for(let x=-half;x<=half+.01;x+=1.05)for(const z of [-half,half]){
+  rebar.push(makeBox(x,y+FH*.5,z,.035,FH*1.8,.035,rustMat));
+ }
+ for(let z=-half;z<=half+.01;z+=1.05)for(const x of [-half,half]){
+  rebar.push(makeBox(x,y+FH*.5,z,.035,FH*1.8,.035,rustMat));
+ }
+}
+// Instanced site clutter: barriers, steel bundles, cement blocks, cabins and vehicles.
+for(let i=0;i<18;i++){
+ const x=-31+i*3.6;
+ barriers.push(makeBox(x,.48,-34,3.1,.95,.34,barrierMat),makeBox(x,.48,34,3.1,.95,.34,barrierMat));
+}
+for(let i=0;i<16;i++){
+ const x=-33+(i%8)*2.5,z= i<8?-24:24;
+ siteSteel.push(makeBox(x,.38,z,2.2,.16,.16,steelMat,0,.12,0),makeBox(x,.62,z,2.2,.16,.16,rustMat,0,.12,0));
+}
+for(let i=0;i<30;i++){
+ const x=-34+(i%10)*2.5,z=-17+Math.floor(i/10)*3;
+ siteGravel.push(makeBox(x,.28,z,1.65,.55,1.1,barrierMat));
+}
+siteCabins.push(makeBox(-35,1.55,12,8,3.1,5,vehicleMat),makeBox(-35,3.2,12,8,.18,5,steelMat),
+ makeBox(35,1.45,-12,7,2.9,4.8,barrierMat),makeBox(35,3,-12,7,.16,4.8,steelMat));
+// Site cabins doors/windows and floodlight poles.
+for(const x of [-39,-31,32,38])siteSteel.push(makeBox(x,1.6,x<0?9.48:-14.48,.08,1.7,.04,glassMat));
+for(const [x,z] of [[-42,-25],[42,-25],[-42,25],[42,25]]){
+ siteSteel.push(makeBox(x,5,z,.12,10,.12,steelMat),makeBox(x,10,z,.9,.12,.12,steelMat));
+}
+// Crane towers and jibs, with tie members and suspended hooks.
+function crane(cx,cz,height=42,jib=31){
+ craneParts.push(makeBox(cx,height/2,cz,.85,height,.85,steelMat));
+ for(let y=3;y<height;y+=3){
+  craneParts.push(makeBox(cx,y,cz,1.3,.11,.11,rustMat),makeBox(cx,y,cz, .11,.11,1.3,rustMat));
+  craneParts.push(makeBox(cx-.3,y+1.5,cz,.08,3,.08,steelMat),makeBox(cx+.3,y+1.5,cz,.08,3,.08,steelMat));
+ }
+ craneParts.push(makeBox(cx,height+1,cz-jib*.28,jib,.42,.42,steelMat,0,0,0));
+ craneParts.push(makeBox(cx,height+1.8,cz+jib*.24,jib*.58,.32,.32,steelMat));
+ craneParts.push(makeBox(cx,height+1,cz-jib*.28,.16,2,.16,steelMat));
+ craneParts.push(makeBox(cx,height-5,cz-jib*.48,.07,10,.07,rustMat));
+ craneParts.push(makeBox(cx,height-10,cz-jib*.48,.75,.5,.75,vehicleMat));
+}
+crane(-23,-5,46,34);crane(25,8,39,28);
+// Two procedural construction vehicles: bodies, cabs, chassis and wheels.
+for(const [x,z,scale] of [[-13,25,1.25],[17,-25,1],[31,22,.85]]){
+ vehicles.push(makeBox(x,.95,z,5.2*scale,1.25*scale,2.3*scale,vehicleMat),makeBox(x-1.45*scale,1.9*scale,z,2.15*scale,1.1*scale,2.05*scale,glassMat));
+ for(const wx of [-1.65,1.65])for(const wz of [-1.05,1.05])vehicleWheels.push(makeBox(x+wx*scale,.52*scale,z+wz*scale,.72*scale,.72*scale,.3*scale,darkMat,Math.PI/2,0,0));
+}
+instancedBoxes(slabs,concreteMat);instancedBoxes(columns,edgeConcreteMat);instancedBoxes(beams,edgeConcreteMat);
+instancedBoxes(coreWalls,concreteMat);instancedBoxes(rebar,rustMat);instancedBoxes(scaffold,steelMat);
+instancedBoxes(nets,netMat);instancedBoxes(glass,glassMat);instancedBoxes(barriers,barrierMat);
+instancedBoxes(siteSteel,steelMat);instancedBoxes(siteGravel,gravelMat);instancedBoxes(siteCabins,vehicleMat);
+instancedBoxes(craneParts,steelMat);instancedBoxes(vehicles,vehicleMat);instancedBoxes(vehicleWheels,darkMat);
+// Mud tracks and shallow puddles as thin reflective patches.
+const trackMat=new THREE.MeshStandardMaterial({color:0x493e32,roughness:.96,transparent:true,opacity:0,depthWrite:false});realMaterials.push(trackMat);
+for(let i=0;i<10;i++){
+ const x=-28+i*5.5;const track=new THREE.Mesh(new THREE.BoxGeometry(1,.025,24),trackMat);
+ track.position.set(x,-.015,0);realSite.add(track);
+}
+const puddleMat=new THREE.MeshStandardMaterial({color:0x77898a,roughness:.16,metalness:.22,transparent:true,opacity:0,depthWrite:false});realMaterials.push(puddleMat);
+for(const [x,z,rx,rz] of [[-24,17,3,1.4],[23,-18,2.6,1.1],[7,31,2,1.2],[-34,-9,1.8,.9]]){
+ const p=new THREE.Mesh(new THREE.CircleGeometry(1,24),puddleMat);p.rotation.x=-Math.PI/2;p.scale.set(rx,rz,1);p.position.set(x,.012,z);realSite.add(p);
+}
+// Sunlit dust motes, denser close to excavation; shader drift is deliberately subtle.
+const dustCount=mobile?360:850,dustPositions=new Float32Array(dustCount*3),dustSizes=new Float32Array(dustCount),dustSeed=new Float32Array(dustCount);
+for(let i=0;i<dustCount;i++){
+ const radius=8+Math.random()*65;dustPositions[i*3]=(Math.random()-.5)*95;
+ dustPositions[i*3+1]=Math.random()*48;dustPositions[i*3+2]=(Math.random()-.5)*95;
+ dustSizes[i]=.45+Math.random()*1.5;dustSeed[i]=Math.random()*6.28;
+}
+const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));
+dustGeo.setAttribute('aSize',new THREE.BufferAttribute(dustSizes,1));dustGeo.setAttribute('aSeed',new THREE.BufferAttribute(dustSeed,1));
+const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uOpacity:{value:0}},
+ vertexShader:`attribute float aSize;attribute float aSeed;uniform float uTime;varying float vAlpha;
+ void main(){vec3 p=position;p.x+=sin(uTime*.12+aSeed)*.65;p.y+=sin(uTime*.08+aSeed*2.0)*.22;p.z+=cos(uTime*.1+aSeed)*.5;
+ vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=aSize*(150.0/max(1.0,-mv.z));vAlpha=1.0-smoothstep(35.0,105.0,-mv.z);}`,
+ fragmentShader:`uniform float uOpacity;varying float vAlpha;void main(){vec2 q=gl_PointCoord-.5;float r=length(q);if(r>.5)discard;float a=(1.0-smoothstep(.12,.5,r))*vAlpha*uOpacity;gl_FragColor=vec4(.88,.72,.52,a);}`});
+const dust=new THREE.Points(dustGeo,dustMat);realSite.add(dust);
+// Hazy daylight, physically based output and restrained shadows for mobile.
+scene.background=new THREE.Color(0xc3a98a);scene.fog=new THREE.FogExp2(0xc3a98a,.0085);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+renderer.shadowMap.enabled=!mobile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const hemi=new THREE.HemisphereLight(0xdde5e6,0x76604b,2.05);realSite.add(hemi);
+const sun=new THREE.DirectionalLight(0xffd3a0,3.1);sun.position.set(-65,105,45);sun.castShadow=!mobile;
+sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=150;sun.shadow.camera.bottom=-85;sun.shadow.bias=-.0003;realSite.add(sun);
+const fill=new THREE.DirectionalLight(0xb9cbd0,.8);fill.position.set(45,60,-60);realSite.add(fill);
+// Fallback is a visible message, not a broken blank canvas, when WebGL is unavailable.
+
 // Build three merged buffers, each a single draw call with animated wobble,
 // per-stroke alpha, camera-distance fade and progressive per-cluster reveal.
 const colors=[ink,mid,ghost];
@@ -364,13 +521,13 @@ function frame(now){
  let t=((now-start)/1000)%duration;
  if(now-start>duration*1000&&t<.04){start=now;t=0;lastStage=-1}
  updateStory(t);
- const reveal=smooth((t-3.1)/16.2);
+ const reveal=smooth((t-2.1)/4.8);
  const build=smooth((t-9.6)/8.1);
  const {p,look}=sample(cameraKeys,t);camera.position.copy(p);camera.lookAt(look);
- for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal}
+ for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal*(1-smooth((t-3.1)/4.6))}
  // The tower's own lines are delayed into the ascent window via their per-line
  // cluster timing; the global reveal continues to draw the surrounding sketch.
- renderer.render(scene,camera);
+ const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:1);dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
  document.querySelector('#bar').style.width=(t/duration*100)+'%';
  document.querySelector('#time').textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:20';
 }
