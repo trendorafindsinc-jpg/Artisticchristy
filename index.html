@@ -99,88 +99,147 @@ function hatch(a,b,count=8,w=2){
  for(let i=0;i<count;i++){const t=(i+.5)/count;poly([[a[0]+(b[0]-a[0])*t,a[1],a[2]],[a[0]+(b[0]-a[0])*t+(b[2]-a[2])*.18,a[1]+.02,a[2]+(b[2]-a[2])*t]],w,{passes:1,subdivisions:8})}
 }
 
-// 01 — LAND: organic seeded forest, clustered groves and drafting ground.
-for(let i=-22;i<=22;i++){const p=i*10;poly([[-240,.015,p],[240,.015,p]],2,{passes:1});poly([[p,.016,-240],[p,.016,240]],2,{passes:1});}
-rect(-22,-22,22,22,.05,0,{passes:3});
-for(let ring=0;ring<9;ring++){const pts=[],rx=20+ring*4.7,rz=15+ring*5.1;for(let j=0;j<=80;j++){const a=j/80*Math.PI*2,n=1+.055*Math.sin(a*5+ring)*Math.cos(a*3-ring);pts.push([Math.cos(a)*rx*n,.035+ring*.001,Math.sin(a)*rz*n]);}poly(pts,2,{passes:2,subdivisions:8,wobble:.035});}
-for(let patch=0;patch<14;patch++){const x=(rand()-.5)*170,z=(rand()-.5)*170;for(let k=0;k<5;k++)poly([[x+k*.7,.04,z],[x+4+k*.7,.04,z+5]],2,{passes:1});}
+// 01 — LAND: realistic procedural woodland, built as instanced natural geometry.
+// This environment is isolated from the construction-site meshes and fades away
+// during the existing forest-to-site transition.
+const forestEnvironment=new THREE.Group();
+forestEnvironment.name='procedural-forest-environment';
+scene.add(forestEnvironment);
+const forestMaterials=[];
+const forestMaterial=(color,roughness=.94)=>{const m=new THREE.MeshStandardMaterial({color,roughness,metalness:0,transparent:true,opacity:1});forestMaterials.push(m);return m;};
+const barkMats=[
+ forestMaterial(0x49372a),forestMaterial(0x624733),forestMaterial(0x76563a),
+ forestMaterial(0x3f3028),forestMaterial(0x856448)
+];
+const leafMats=[
+ forestMaterial(0x294b32),forestMaterial(0x355c37),forestMaterial(0x456b3d),
+ forestMaterial(0x587846),forestMaterial(0x6d874b),forestMaterial(0x294638),
+ forestMaterial(0x78834a)
+];
+const soilMat=forestMaterial(0x554333),litterMat=forestMaterial(0x766044);
+const grassMats=[forestMaterial(0x53683a),forestMaterial(0x71844a),forestMaterial(0x89905a)];
+const rockMat=forestMaterial(0x777366),woodMat=forestMaterial(0x59432f);
+const forestRng=seeded(0x41f0a72);
+function terrainHeight(x,z){return .24*Math.sin(x*.047)*Math.cos(z*.052)+.17*Math.sin(z*.083+x*.021)+.08*Math.cos(x*.13-z*.11);}
+const terrainGeo=new THREE.PlaneGeometry(360,360,100,100);
+terrainGeo.rotateX(-Math.PI/2);
+const terrainPos=terrainGeo.attributes.position;
+for(let i=0;i<terrainPos.count;i++){const x=terrainPos.getX(i),z=terrainPos.getZ(i);terrainPos.setY(i,terrainHeight(x,z));}
+terrainGeo.computeVertexNormals();
+const terrain=new THREE.Mesh(terrainGeo,soilMat);terrain.position.y=-.04;terrain.receiveShadow=!mobile;forestEnvironment.add(terrain);
+const litter=new THREE.Mesh(new THREE.PlaneGeometry(330,330),litterMat);litter.rotation.x=-Math.PI/2;litter.position.y=-.015;forestEnvironment.add(litter);
 
-// Deterministic tree generator. All foliage is drawn as loose pencil strokes.
-function seeded(seed){let s=seed>>>0;return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
-function generateTree(seed,species='broadleaf',lod='near'){
- const R=seeded(seed),height=(.7+R()*.9)*(species==='conifer'?10:species==='birch'?9:8.5);
- const lean=(R()-.5)*.22,wind=.7+R()*.5,origin=new THREE.Vector3(0,0,0),strokes=[];
- const push=(pts,w=1,o={})=>strokes.push({pts,w,o:{...o,wind:wind*(o.level===undefined ? .45 : o.level)}});
- const trunk=[],n=8+Math.floor(R()*5);
- for(let i=0;i<=n;i++){const t=i/n;trunk.push(new THREE.Vector3(lean*t*t*height,t*height,Math.sin(t*Math.PI)*.11*height));}
- push(trunk,0,{passes:3,size:1.1,wind:.025});
- // Root flare: short, curved buttress strokes.
- for(let k=0;k<4+Math.floor(R()*3);k++){const a=k*Math.PI*2/6+R()*.3,len=.55+R()*.55;push([origin.clone().add(new THREE.Vector3(Math.cos(a)*.08,0,Math.sin(a)*.08)),new THREE.Vector3(Math.cos(a)*len*.65,.08,Math.sin(a)*len*.65),new THREE.Vector3(Math.cos(a)*len,.015,Math.sin(a)*len)],0,{passes:2,wind:.01});}
- function branch(base,dir,len,thick,depth,maxDepth){
-  if(strokes.length>160)return;
-  const bend=new THREE.Vector3((R()-.5)*.22,.05+R()*.12,(R()-.5)*.22);
-  dir=dir.clone().add(bend).normalize();
-  const tip=base.clone().add(dir.clone().multiplyScalar(len));
-  if(depth>=maxDepth){const mid=base.clone().lerp(tip,.55).add(new THREE.Vector3(0,.08*len,0));push([base,mid,tip],1,{passes:2,size:thick,level:depth/maxDepth});return;}
-  const mid=base.clone().lerp(tip,.52).add(new THREE.Vector3(0,.05*len,0));
-  push([base,mid,tip],1,{passes:2,size:thick,level:depth/maxDepth});
-  if(species==='conifer'&&depth>=1){
-   for(let q=0;q<3;q++){const a=R()*Math.PI*2,rr=len*(.22+R()*.18);const p=tip.clone().add(new THREE.Vector3(Math.cos(a)*rr,-rr*.16,Math.sin(a)*rr));push([mid,p,tip.clone().add(new THREE.Vector3(Math.cos(a)*rr*1.35,-rr*.28,Math.sin(a)*rr*1.35))],2,{passes:1,wind:.12});}
-  }
-  const children=(lod==='near'?2+Math.floor(R()*3):2);
-  for(let j=0;j<children;j++){
-   const a=R()*Math.PI*2,angle=(.35+R()*.62)*(R()<.5?-1:1);
-   const childDir=dir.clone().applyAxisAngle(new THREE.Vector3(Math.cos(a),0,Math.sin(a)),angle).add(new THREE.Vector3((R()-.5)*.5,.2+R()*.5,(R()-.5)*.5)).normalize();
-   branch(tip.clone().lerp(mid,.22),childDir,len*(.62+R()*.16),thick*.6,depth+1,maxDepth);
-  }
- }
- const maxDepth=lod==='near'?4:lod==='mid'?2:0;
- if(lod!=='far'){
-  const levels=lod==='near'?5:3;
-  for(let i=1;i<=levels;i++){const t=i/(levels+1),base=trunk[Math.floor(t*n)].clone();const count=lod==='near'?3+Math.floor(R()*2):3;
-   for(let k=0;k<count;k++){const a=k/count*Math.PI*2+R()*.3;const dir=new THREE.Vector3(Math.cos(a)*(.7+R()*.3),.45+R()*.5,Math.sin(a)*(.7+R()*.3)).normalize();branch(base,dir,height*(.23+R()*.08),.8,i===1?0:1,maxDepth);}
-  }
- }else{
-  // Distant silhouettes remain organic, never geometric cones.
-  for(let k=0;k<4;k++){const y=height*(.35+k*.13),a=k*1.57+R()*.4;push([new THREE.Vector3(0,y*.65,0),new THREE.Vector3(Math.cos(a)*height*.22,y,Math.sin(a)*height*.22)],1,{passes:1,wind:.08});}
- }
- if(species==='broadleaf'&&lod!=='far'){
-  const loops=lod==='near'?3+Math.floor(R()*4):2;
-  for(let q=0;q<loops;q++){const a=R()*Math.PI*2,cy=height*(.66+R()*.18),cx=Math.cos(a)*height*.16,cz=Math.sin(a)*height*.16,rx=height*(.16+R()*.08),rz=rx*(.65+R()*.55);
-   for(let l=0;l<2;l++){const pts=[];for(let j=0;j<=32;j++){const t=j/32*Math.PI*2,jit=1+(R()-.5)*.12;pts.push(new THREE.Vector3(cx+Math.cos(t)*rx*jit,cy+Math.sin(t)*rz*jit,cz+Math.sin(t*2)*.04*height));}push(pts,2,{passes:2,wind:.5});}
-   for(let h=0;h<5;h++){const x=(R()-.5)*rx*1.4,y=(R()-.5)*rz*1.3;push([new THREE.Vector3(cx+x,cy+y,cz),new THREE.Vector3(cx+x+rx*.22,cy+y+rz*.18,cz+.01)],2,{passes:1,wind:.5});}
-  }
- }else if(species==='conifer'&&lod!=='far'){
-  for(let q=0;q<24;q++){const y=height*(.35+R()*.58),a=R()*Math.PI*2,r=(1-y/height)*height*.22;const p=new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);push([p,p.clone().add(new THREE.Vector3(Math.cos(a)*.16,.04,Math.sin(a)*.16))],2,{passes:1,wind:.5});}
- }
- return {height,strokes};
-}
-const forestTrees=[];
-function segmentDistance2D(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(px-(ax+t*dx),pz-(az+t*dz));}
-const groveCenters=Array.from({length:9},()=>({x:(rand()-.5)*190,z:(rand()-.5)*190}));
-const candidates=[];
-for(let tries=0;tries<12000&&candidates.length<(mobile?120:190);tries++){
- const g=groveCenters[Math.floor(rand()*groveCenters.length)],x=g.x+(rand()-.5)*48,z=g.z+(rand()-.5)*48;
+// One tapered trunk and branch instance buffer; one canopy buffer per foliage palette.
+const trunkGeo=new THREE.CylinderGeometry(.22,.43,1,7,1);
+const branchGeo=new THREE.CylinderGeometry(.018,.085,1,5,1);
+const canopyGeo=new THREE.DodecahedronGeometry(1,1);
+const trunkCount=mobile?100:175,branchCount=trunkCount*5,canopyCount=trunkCount*7;
+const trunkMesh=new THREE.InstancedMesh(trunkGeo,barkMats[0],trunkCount);
+const branchMesh=new THREE.InstancedMesh(branchGeo,barkMats[1],branchCount);
+const canopyMeshes=leafMats.map(m=>new THREE.InstancedMesh(canopyGeo,m,canopyCount));
+const dummy=new THREE.Object3D();
+const upAxis=new THREE.Vector3(0,1,0);
+let trunkN=0,branchN=0,canopyN=0;
+const groveCenters=Array.from({length:11},()=>({x:(forestRng()-.5)*210,z:(forestRng()-.5)*210}));
+const treePositions=[];
+for(let tries=0;tries<18000&&treePositions.length<trunkCount;tries++){
+ const grove=groveCenters[Math.floor(forestRng()*groveCenters.length)];
+ const x=grove.x+(forestRng()-.5)*54,z=grove.z+(forestRng()-.5)*54;
  if(Math.abs(x)<13&&Math.abs(z)<13)continue;
- // Keep the first-flight camera corridor clear.
- if(segmentDistance2D(x,z,-78,96,-19,29)<12||segmentDistance2D(x,z,-19,29,-5,5)<9)continue;
- let ok=true;for(const p of candidates){const min=3.2+(Math.abs(x)+Math.abs(z))*.008;if((x-p.x)**2+(z-p.z)**2<min*min){ok=false;break;}}
- if(ok)candidates.push({x,z,seed:Math.floor(rand()*0xffffffff),species:['conifer','broadleaf','birch'][Math.floor(rand()*3)]});
+ // Preserve the camera's original approach corridor and the site footprint.
+ if(segmentDistance2D(x,z,-78,96,-19,29)<10||segmentDistance2D(x,z,-19,29,-5,5)<8)continue;
+ let spaced=true;for(const p of treePositions){const min=3.1+(Math.abs(x)+Math.abs(z))*.006;if((x-p.x)**2+(z-p.z)**2<min*min){spaced=false;break;}}
+ if(spaced)treePositions.push({x,z,seed:Math.floor(forestRng()*0xffffffff),species:Math.floor(forestRng()*4)});
 }
-for(let i=0;i<candidates.length;i++){
- const p=candidates[i],d=Math.hypot(p.x,p.z),lod=d<62?'near':d<125?'mid':'far';
- const tree=generateTree(p.seed,p.species,lod);forestTrees.push({...p,lod});
- const delay=.01+Math.min(.22,d/700);
- for(const s of tree.strokes){const pts=s.pts.map(q=>new THREE.Vector3(q.x+p.x,q.y,q.z+p.z));sketchLine(pts,s.w,{...s.o,delay,wind:s.o.wind});}
- // Drafting contour rings, grass, rocks and ground details.
- for(let k=0;k<2;k++){const rr=.65+k*.48,pts=[];for(let j=0;j<=24;j++){const a=j/24*Math.PI*2;pts.push([p.x+Math.cos(a)*rr,.025,p.z+Math.sin(a)*rr*.8]);}poly(pts,2,{passes:1,subdivisions:8});}
- if(lod==='near')for(let g=0;g<3;g++){const a=rand()*Math.PI*2,xx=p.x+Math.cos(a)*1.8,zz=p.z+Math.sin(a)*1.8;for(let k=0;k<4;k++)poly([[xx,.025,zz],[xx+(rand()-.5)*.25,.16+rand()*.18,zz+(rand()-.5)*.25]],2,{passes:1,wind:.2});}
+function addCylinderInstance(mesh,index,a,b,radiusA,radiusB,color){
+ const dir=new THREE.Vector3().subVectors(b,a),len=dir.length();
+ dummy.position.copy(a).add(b).multiplyScalar(.5);dummy.quaternion.setFromUnitVectors(upAxis,dir.normalize());
+ dummy.scale.set(radiusA,len,radiusB);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
+ if(color&&mesh.setColorAt)mesh.setColorAt(index,new THREE.Color(color));
 }
-// A few scattered forest-floor objects and airborne leaf/pollen line ticks.
-for(let i=0;i<15;i++){const x=(rand()-.5)*150,z=(rand()-.5)*150;if(Math.abs(x)<15&&Math.abs(z)<15)continue;const len=2+rand()*5,a=rand()*Math.PI*2;poly([[x,rand()*.06,z],[x+Math.cos(a)*len*.5,.08,z+Math.sin(a)*len*.5],[x+Math.cos(a)*len,.03,z+Math.sin(a)*len]],1,{passes:2});}
-for(let i=0;i<28;i++){const x=(rand()-.5)*120,y=2+rand()*16,z=(rand()-.5)*120;poly([[x,y,z],[x+.12,y+.22,z+.04]],2,{passes:1,wind:.35,delay:.02+rand()*.2});}
-// Sparse matching background silhouettes around the later site/tower scenes.
-for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=85+(i%4)*9,x=Math.cos(a)*r,z=Math.sin(a)*r,seed=0x51f15e+i*97,species=['birch','conifer','broadleaf'][i%3],tree=generateTree(seed,species,'far');for(const s of tree.strokes)sketchLine(s.pts.map(q=>new THREE.Vector3(q.x+x,q.y,q.z+z)),s.w,{...s.o,delay:.18,passes:1});}
+const canopyColors=[0x294b32,0x355c37,0x456b3d,0x587846,0x6d874b,0x294638,0x78834a];
+for(let i=0;i<treePositions.length;i++){
+ const tree=treePositions[i],R=seeded(tree.seed),x=tree.x,z=tree.z,groundY=terrainHeight(x,z);
+ const height=(tree.species===0?10.5:tree.species===1?8.2:tree.species===2?12.2:9.4)*(0.78+R()*.48);
+ const leanX=(R()-.5)*.65,leanZ=(R()-.5)*.65;
+ const base=new THREE.Vector3(x,groundY,z),top=new THREE.Vector3(x+leanX,groundY+height,z+leanZ);
+ addCylinderInstance(trunkMesh,trunkN++,base,top,.24+R()*.13,.24+R()*.13,[0x49372a,0x624733,0x76563a,0x3f3028,0x856448][Math.floor(R()*5)]);
+ // Exposed roots flare into the leaf litter.
+ for(let k=0;k<3;k++){
+  const a=R()*Math.PI*2,len=.75+R()*.7;
+  const rootEnd=new THREE.Vector3(x+Math.cos(a)*len,groundY+.035,z+Math.sin(a)*len);
+  addCylinderInstance(branchMesh,branchN++,base.clone().add(new THREE.Vector3(0,.12,0)),rootEnd,.09,.055);
+ }
+ // Main boughs radiate at varied heights and angles; finer twigs are implied by canopy.
+ for(let k=0;k<5;k++){
+  const a=k/5*Math.PI*2+R()*.55,t=.42+R()*.38;
+  const boughStart=new THREE.Vector3(x+leanX*t,groundY+height*t,z+leanZ*t);
+  const reach=height*(.19+R()*.11);
+  const boughEnd=boughStart.clone().add(new THREE.Vector3(Math.cos(a)*reach,.12+R()*.42,Math.sin(a)*reach));
+  addCylinderInstance(branchMesh,branchN++,boughStart,boughEnd,.045+R()*.035,.035);
+ }
+ // Layered irregular leaf masses: overlapping lobes create a continuous crown silhouette.
+ const lobes=tree.species===3?5:7;
+ for(let k=0;k<lobes;k++){
+  const a=k/lobes*Math.PI*2+R()*.4;
+  const crownY=groundY+height*(.64+R()*.22);
+  const radius=height*(.12+R()*.085);
+  const spread=tree.species===1?.78:1;
+  const pos=new THREE.Vector3(x+leanX*.72+Math.cos(a)*radius, crownY+(R()-.5)*height*.13,z+leanZ*.72+Math.sin(a)*radius*spread);
+  dummy.position.copy(pos);
+  dummy.rotation.set(R()*Math.PI,R()*Math.PI,R()*Math.PI);
+  const scale=height*(.105+R()*.065);
+  dummy.scale.set(scale*(.85+R()*.4),scale*(.7+R()*.45),scale*(.8+R()*.5));
+  dummy.updateMatrix();
+  const palette=tree.species===1?6:Math.floor(R()*6);
+  canopyMeshes[palette].setMatrixAt(canopyN,dummy.matrix);
+  canopyMeshes[palette].setColorAt(canopyN,new THREE.Color(canopyColors[palette]).multiplyScalar(.88+R()*.28));
+  canopyN++;
+ }
+}
+trunkMesh.count=trunkN;branchMesh.count=branchN;
+trunkMesh.instanceMatrix.needsUpdate=true;branchMesh.instanceMatrix.needsUpdate=true;
+trunkMesh.castShadow=branchMesh.castShadow=!mobile;trunkMesh.receiveShadow=branchMesh.receiveShadow=true;
+forestEnvironment.add(trunkMesh,branchMesh);
+for(const mesh of canopyMeshes){mesh.count=canopyN;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.castShadow=!mobile;mesh.receiveShadow=true;forestEnvironment.add(mesh);}
+
+// Uneven undergrowth: instanced grass tufts, low shrubs, stones and fallen limbs.
+const grassGeo=new THREE.ConeGeometry(.055,1,4);
+const grassMesh=new THREE.InstancedMesh(grassGeo,grassMats[0],mobile?1250:2600);
+const shrubMesh=new THREE.InstancedMesh(canopyGeo,leafMats[2],mobile?220:460);
+const rockGeo=new THREE.DodecahedronGeometry(1,0);
+const rockMesh=new THREE.InstancedMesh(rockGeo,rockMat,mobile?110:220);
+const fallenMesh=new THREE.InstancedMesh(branchGeo,woodMat,mobile?70:130);
+const grassCount=mobile?1250:2600,shrubCount=mobile?220:460,rockCount=mobile?110:220,fallenCount=mobile?70:130;
+for(let i=0;i<grassCount;i++){
+ const x=(forestRng()-.5)*300,z=(forestRng()-.5)*300;
+ if(Math.abs(x)<17&&Math.abs(z)<17)continue;
+ dummy.position.set(x,terrainHeight(x,z)+.28,z);dummy.rotation.set((forestRng()-.5)*.18,forestRng()*Math.PI*2,(forestRng()-.5)*.2);
+ const h=.22+forestRng()*.55;dummy.scale.set(.55+forestRng()*.7,h,.55+forestRng()*.7);dummy.updateMatrix();grassMesh.setMatrixAt(i,dummy.matrix);
+ grassMesh.setColorAt(i,new THREE.Color([0x53683a,0x71844a,0x89905a][Math.floor(forestRng()*3)]));
+}
+for(let i=0;i<shrubCount;i++){
+ const x=(forestRng()-.5)*290,z=(forestRng()-.5)*290;dummy.position.set(x,terrainHeight(x,z)+.5,z);
+ dummy.rotation.set(forestRng(),forestRng()*6.28,forestRng());const s=.35+forestRng()*.85;dummy.scale.set(s*1.4,s*.8,s);dummy.updateMatrix();shrubMesh.setMatrixAt(i,dummy.matrix);
+}
+for(let i=0;i<rockCount;i++){
+ const x=(forestRng()-.5)*290,z=(forestRng()-.5)*290;dummy.position.set(x,terrainHeight(x,z)+.12,z);
+ dummy.rotation.set(forestRng(),forestRng()*6.28,forestRng());dummy.scale.set(.22+forestRng()*.75,.14+forestRng()*.38,.2+forestRng()*.6);dummy.updateMatrix();rockMesh.setMatrixAt(i,dummy.matrix);
+}
+for(let i=0;i<fallenCount;i++){
+ const x=(forestRng()-.5)*290,z=(forestRng()-.5)*290,a=forestRng()*Math.PI*2,len=1.2+forestRng()*3.8,y=terrainHeight(x,z)+.12;
+ addCylinderInstance(fallenMesh,i,new THREE.Vector3(x,y,z),new THREE.Vector3(x+Math.cos(a)*len,y+.05,z+Math.sin(a)*len),.045,.035);
+}
+for(const mesh of [grassMesh,shrubMesh,rockMesh,fallenMesh]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;forestEnvironment.add(mesh);}
+if(grassMesh.instanceColor)grassMesh.instanceColor.needsUpdate=true;
+
+// Fine atmospheric pollen and drifting leaf specks, with a small mobile budget.
+const forestParticleCount=mobile?90:220,forestParticlePositions=new Float32Array(forestParticleCount*3);
+for(let i=0;i<forestParticleCount;i++){forestParticlePositions[i*3]=(forestRng()-.5)*180;forestParticlePositions[i*3+1]=1+forestRng()*19;forestParticlePositions[i*3+2]=(forestRng()-.5)*180;}
+const forestParticleGeo=new THREE.BufferGeometry();forestParticleGeo.setAttribute('position',new THREE.BufferAttribute(forestParticlePositions,3));
+const forestParticleMat=new THREE.PointsMaterial({color:0xe7d6a9,size:mobile?.055:.075,transparent:true,opacity:.48,depthWrite:false,sizeAttenuation:true});
+forestMaterials.push(forestParticleMat);
+const forestParticles=new THREE.Points(forestParticleGeo,forestParticleMat);forestEnvironment.add(forestParticles);
 // 02 — SITE: stepped excavation, cut-face hatching, stakes and dimensions.
 rect(-24,-24,24,24,.06,0,{passes:2});
 for(let d=0;d<3;d++)rect(-18+d*2,-18+d*2,18-d*2,18-d*2,-.12-d*.72,d===2?0:1);
