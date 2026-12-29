@@ -424,8 +424,12 @@ for(let i=0;i<10;i++){
  track.position.set(x,-.015,0);realSite.add(track);
 }
 const puddleMat=new THREE.MeshStandardMaterial({color:0x77898a,roughness:.16,metalness:.22,transparent:true,opacity:0,depthWrite:false});realMaterials.push(puddleMat);
+const contactMat=new THREE.MeshBasicMaterial({color:0x332a22,transparent:true,opacity:0,depthWrite:false});realMaterials.push(contactMat);
 for(const [x,z,rx,rz] of [[-24,17,3,1.4],[23,-18,2.6,1.1],[7,31,2,1.2],[-34,-9,1.8,.9]]){
  const p=new THREE.Mesh(new THREE.CircleGeometry(1,24),puddleMat);p.rotation.x=-Math.PI/2;p.scale.set(rx,rz,1);p.position.set(x,.012,z);realSite.add(p);
+}
+for(const [x,z,rx,rz] of [[-13,25,4.1,2.2],[17,-25,3.8,2],[31,22,3.1,1.8],[-23,-5,3.5,2],[25,8,3.2,1.8]]){
+ const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,32),contactMat);shadow.rotation.x=-Math.PI/2;shadow.scale.set(rx,rz,1);shadow.position.set(x,-.005,z);realSite.add(shadow);
 }
 
 // Hazy low-rise skyline and distant tree silhouettes frame the construction site.
@@ -444,8 +448,11 @@ instancedBoxes(distantBuildings,edgeConcreteMat);instancedBoxes(distantTreeTrunk
 // Sunlit dust motes, denser close to excavation; shader drift is deliberately subtle.
 const dustCount=mobile?360:850,dustPositions=new Float32Array(dustCount*3),dustSizes=new Float32Array(dustCount),dustSeed=new Float32Array(dustCount);
 for(let i=0;i<dustCount;i++){
- const radius=8+Math.random()*65;dustPositions[i*3]=(Math.random()-.5)*95;
- dustPositions[i*3+1]=Math.random()*48;dustPositions[i*3+2]=(Math.random()-.5)*95;
+ const zone=Math.random();let x,z,y;
+ if(zone<.46){x=(Math.random()-.5)*52;z=(Math.random()-.5)*52;y=Math.pow(Math.random(),2.2)*17;}
+ else if(zone<.74){const cx=zone<.60?-23:25,cz=zone<.60?-5:8;x=cx+(Math.random()-.5)*17;z=cz+(Math.random()-.5)*17;y=Math.pow(Math.random(),1.8)*32;}
+ else{x=(Math.random()-.5)*100;z=(Math.random()-.5)*100;y=Math.pow(Math.random(),1.35)*52;}
+ dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;
  dustSizes[i]=.45+Math.random()*1.5;dustSeed[i]=Math.random()*6.28;
 }
 const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));
@@ -566,7 +573,7 @@ function frame(now){
  for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal;m.uniforms.uSketchOpacity.value=1-smooth((t-3.1)/4.6)}
  // The tower's own lines are delayed into the ascent window via their per-line
  // cluster timing; the global reveal continues to draw the surrounding sketch.
- const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:1);dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
+ const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:m===contactMat?.26:1);dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
  document.querySelector('#bar').style.width=(t/duration*100)+'%';
  document.querySelector('#time').textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:20';
 }
