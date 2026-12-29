@@ -1883,6 +1883,9 @@
   gravelMat.map = soilTexture;
   gravelMat.bumpMap = soilTexture;
   gravelMat.bumpScale = 0.18;
+  [soilMat, cutSoilMat, compactedMat, concreteSiteMat, wetConcreteMat, gravelMat].forEach(material => {
+    material.needsUpdate = true;
+  });
 
   // Subtle tyre ruts pressed into the haul route, with irregular muddy edges.
   const rutMat = new THREE.MeshStandardMaterial({ color: 0x403326, roughness: 1.0 });
