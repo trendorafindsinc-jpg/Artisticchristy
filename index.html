@@ -1,339 +1,200 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>300 Storeys | Daylight Color Patch</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08140f">
+<title>300 Storeys — From Forest to Landmark</title>
 <style>
-  :root {
-    color-scheme: light;
-    --ink: #f4efe6;
-    --shade: rgba(18, 28, 34, 0.78);
-    --gold: #e0ad43;
-    --border: rgba(223, 215, 200, 0.22);
-    box-sizing: border-box;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { color-scheme: dark; --shade: rgba(18, 28, 34, 0.84); }
-  }
-  *, *::before, *::after { box-sizing: inherit; margin: 0; padding: 0; }
-  html, body {
-    height: 100%; width: 100%;
-    overflow: hidden;
-    background: #cfc8ba;
-    font-family: Karla, system-ui, -apple-system, sans-serif;
-    color: var(--ink);
-    touch-action: none; /* Prevents scroll interference on mobile */
-  }
-  canvas { display: block; width: 100%; height: 100%; }
-  
-  /* Premium UI Overlay */
-  .ui-overlay {
-    position: fixed; bottom: 24px; left: 24px;
-    pointer-events: none; z-index: 10;
-  }
-  .ui-overlay h1 {
-    font-size: 14px; font-weight: 400; letter-spacing: 0.12em;
-    text-transform: uppercase; color: var(--shade);
-    opacity: 0.8;
-  }
-  .ui-overlay p {
-    font-size: 11px; color: var(--shade); opacity: 0.5;
-    margin-top: 4px; letter-spacing: 0.05em;
-  }
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f4f3e9;background:#07120e;font-synthesis:none}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#07120e}canvas{display:block;width:100%;height:100%;outline:0}
+#cinema{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(3,12,8,.36),transparent 25%,transparent 65%,rgba(2,9,7,.7));z-index:2}
+#top{position:fixed;z-index:4;top:0;left:0;right:0;padding:clamp(18px,3vw,34px);display:flex;justify-content:space-between;align-items:flex-start;gap:18px;pointer-events:none}
+.brand{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#d9c99f;font-weight:700}.brand small{display:block;margin-top:7px;color:#c2c6b8;letter-spacing:.13em;font-weight:400;font-size:9px}
+.live{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#e8d9b4;border:1px solid rgba(232,217,180,.35);padding:9px 12px;border-radius:30px;background:rgba(4,14,10,.34);backdrop-filter:blur(12px)}
+#story{position:fixed;z-index:4;left:clamp(20px,6vw,86px);bottom:clamp(100px,14vh,150px);max-width:min(680px,82vw);pointer-events:none;text-shadow:0 2px 24px #07120e}
+#eyebrow{font-size:10px;letter-spacing:.28em;text-transform:uppercase;color:#e6c47b;margin-bottom:13px}
+#headline{font-size:clamp(29px,5.5vw,72px);line-height:.98;letter-spacing:-.055em;font-weight:550;max-width:700px}
+#caption{font-size:clamp(12px,1.4vw,16px);line-height:1.65;color:#e0e5d9;max-width:570px;margin-top:18px}
+#bottom{position:fixed;z-index:5;bottom:0;left:0;right:0;padding:18px clamp(18px,3vw,36px) max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;background:linear-gradient(0deg,rgba(3,10,7,.78),transparent);backdrop-filter:blur(3px)}
+#play{border:1px solid rgba(228,207,157,.6);background:rgba(15,31,23,.72);color:#f4e4bd;border-radius:30px;padding:11px 17px;font:inherit;font-size:10px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;pointer-events:auto}
+#play:hover{background:#c7a75f;color:#10170f}
+#progress{height:2px;background:rgba(255,255,255,.18);flex:1;overflow:hidden}#bar{height:100%;width:0;background:#d7b66b;transform-origin:left}
+#time{font-size:10px;letter-spacing:.12em;color:#d5d8ce;min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
+#sound{border:0;background:transparent;color:#d7d8cf;font:inherit;font-size:10px;letter-spacing:.1em;cursor:pointer;pointer-events:auto;white-space:nowrap}
+#hint{position:fixed;right:clamp(18px,3vw,36px);bottom:86px;z-index:4;color:rgba(238,238,225,.6);font-size:9px;letter-spacing:.17em;text-transform:uppercase}
+@media(max-width:600px){#top{padding:18px}.live{font-size:8px;padding:8px}#story{bottom:115px;max-width:88vw}#caption{max-width:90%}#bottom{gap:10px}#sound{display:none}#hint{display:none}}
 </style>
 </head>
 <body>
-
-<canvas id="scene"></canvas>
-
-<div class="ui-overlay">
-  <h1>300 Storeys</h1>
-  <p>Daylight Color Patch</p>
-</div>
-
+<canvas id="world" aria-label="A cinematic aerial journey from untouched forest to a 300-storey tower"></canvas>
+<div id="cinema"></div>
+<header id="top"><div class="brand">ARTISTIC CHRISTY<small>BUILDING TOMORROW · FROM THE GROUND UP</small></div><div class="live">A 20-SECOND DRONE JOURNEY</div></header>
+<main id="story" aria-live="polite"><div id="eyebrow">THE LAND · BEFORE THE FIRST LINE</div><h1 id="headline">Every landmark begins somewhere.</h1><p id="caption">An untouched forest. A quiet piece of earth. Then a vision takes flight.</p></main>
+<div id="hint">Aerial sequence · 300 levels</div>
+<footer id="bottom"><button id="play" type="button">Replay journey</button><div id="progress"><div id="bar"></div></div><span id="time">00:00 / 00:20</span><button id="sound" type="button">Hear narration</button></footer>
 <script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-}
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
 </script>
-
 <script type="module">
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-// --- Device Detection & Setup ---
-const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-const $ = (id) => document.getElementById(id);
+const canvas=document.querySelector('#world');
+const mobile=matchMedia('(max-width:700px)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,alpha:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.35:1.8));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+renderer.shadowMap.enabled=!mobile;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
-// --- Renderer ---
-const R = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: !isMobile, powerPreference: 'high-performance' });
-R.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
-R.setSize(window.innerWidth, window.innerHeight);
-R.outputColorSpace = THREE.SRGBColorSpace;
-R.toneMapping = THREE.ACESFilmicToneMapping;
-R.toneMappingExposure = 0.92;
-R.shadowMap.enabled = true;
-R.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#91a99a');
+scene.fog=new THREE.FogExp2('#9aab9a',.0032);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,900);
+const hemi=new THREE.HemisphereLight('#d9e8ed','#35452d',2.0);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#ffe0ae',3.0);sun.position.set(-80,130,70);sun.castShadow=!mobile;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-100;scene.add(sun);
 
-// --- Scene & Camera ---
-const scene = new THREE.Scene();
-const cam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1200);
-cam.position.set(55, 35, 75);
-scene.fog = new THREE.FogExp2('#dfd7c8', 0.0022);
-
-// --- Controls (Premium smooth orbit) ---
-const controls = new OrbitControls(cam, R.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.05;
-controls.enablePan = false;
-controls.minDistance = 40;
-controls.maxDistance = 150;
-controls.maxPolarAngle = Math.PI / 2.1;
-controls.autoRotate = true;
-controls.autoRotateSpeed = 0.4;
-controls.target.set(0, 25, 0);
-
-// --- Helper Functions ---
-const rnd = () => Math.random();
-const col = (c) => {
-  const out = new THREE.Color(c).convertSRGBToLinear();
-  const hsl = { h: 0, s: 0, l: 0 };
-  out.getHSL(hsl);
-  out.setHSL(hsl.h, hsl.s * 0.88, hsl.l);
-  return out;
-};
-
-const std = (c, r = 0.9, m = 0, extra = {}) => 
-  new THREE.MeshStandardMaterial(Object.assign({ color: col(c), roughness: r, metalness: m }, extra));
-
-const mesh = (geo, mat, x=0, y=0, z=0, parent=scene) => {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x,y,z);
-  parent.add(m);
-  return m;
-};
-
-const box = (w,h,d, mat, x=0,y=0,z=0, parent=scene) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
-  m.position.set(x,y,z);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-};
-
-const many = (geo, mat, count) => {
-  const inst = new THREE.InstancedMesh(geo, mat, count);
-  inst.castShadow = true;
-  inst.receiveShadow = true;
-  scene.add(inst);
-  return inst;
-};
-
-const put = (mesh, index, x,y,z, sx=1,sy=1,sz=1, rx=0,ry=0,rz=0) => {
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz));
-  m.compose(new THREE.Vector3(x,y,z), q, new THREE.Vector3(sx,sy,sz));
-  mesh.setMatrixAt(index, m);
-};
-
-// --- Sky Shader ---
-const createSkyMaterial = () => new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
-  vertexShader: `
-    varying vec3 vDir;
-    void main() {
-      vDir = normalize(position);
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    varying vec3 vDir;
-    void main() {
-      vec3 d = normalize(vDir);
-      vec3 horizon = vec3(0.728, 0.684, 0.614);
-      vec3 zenith = vec3(0.118, 0.236, 0.398);
-      float h = clamp(d.y, 0.0, 1.0);
-      vec3 skyC = mix(horizon, zenith, pow(h, 0.62));
-      float s = max(dot(d, normalize(vec3(0.6, 0.45, 0.4))), 0.0);
-      skyC += vec3(0.92, 0.78, 0.58) * (pow(s, 8.0) * 0.14 + pow(s, 360.0) * 0.55);
-      vec3 gndC = mix(vec3(0.49, 0.46, 0.41), horizon, smoothstep(-0.35, 0.0, d.y));
-      float blend = smoothstep(-0.04, 0.06, d.y);
-      vec3 colOut = mix(gndC, skyC, blend);
-      gl_FragColor = vec4(colOut, 1.0);
-    }
-  `
-});
-const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 32), createSkyMaterial());
-scene.add(sky);
-
-// --- Lighting ---
-scene.add(new THREE.HemisphereLight('#b8cfe6', '#4c4337', 0.65));
-const sun = new THREE.DirectionalLight('#ffdfb8', 1.9);
-sun.position.set(60, 80, 40);
-sun.castShadow = true;
-sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-sun.shadow.camera.left = -60;
-sun.shadow.camera.right = 60;
-sun.shadow.camera.top = 80;
-sun.shadow.camera.bottom = -20;
-sun.shadow.camera.far = 200;
-sun.shadow.bias = -0.0005;
-scene.add(sun);
-
-// --- Environment (Ground & Soil) ---
-const groundMat = std('#4c563a', 0.95, 0);
-const groundMesh = mesh(new THREE.CircleGeometry(300, 64), groundMat, 0, 0, 0);
-groundMesh.rotation.x = -Math.PI / 2;
-groundMesh.receiveShadow = true;
-groundMesh.castShadow = false;
-
-const soilMat = std('#9a7b56', 0.9, 0.05);
-const soil = mesh(new THREE.CircleGeometry(28, 64), soilMat, 0, 0.05, 0);
-soil.rotation.x = -Math.PI / 2;
-soil.receiveShadow = true;
-
-// --- Site Markers (Fence & Gravel) ---
-const siteMarkers = new THREE.Group();
-scene.add(siteMarkers);
-const gravelMat = std('#846a4b', 0.95, 0);
-const roadRing = mesh(new THREE.RingGeometry(24.5, 27.8, 64), gravelMat, 0, 0.08, 0, siteMarkers);
-roadRing.rotation.x = -Math.PI / 2;
-
-const fenceMat = std('#8a867d', 0.72, 0.35);
-const postGeo = new THREE.CylinderGeometry(0.09, 0.09, 1.8, 6);
-const fenceRadius = 28.4;
-for (let i = 0; i < 40; i++) {
-  const a = (i / 40) * Math.PI * 2;
-  const px = Math.cos(a) * fenceRadius;
-  const pz = Math.sin(a) * fenceRadius;
-  mesh(postGeo, fenceMat, px, 0.9, pz, siteMarkers);
-  if (i % 4 !== 0) {
-    const na = ((i + 1) / 40) * Math.PI * 2;
-    const mx = (px + Math.cos(na) * fenceRadius) * 0.5;
-    const mz = (pz + Math.sin(na) * fenceRadius) * 0.5;
-    const segLen = 2 * fenceRadius * Math.sin(Math.PI / 40);
-    const rail = box(segLen, 0.08, 0.06, fenceMat, mx, 1.4, mz, siteMarkers);
-    rail.rotation.y = -a - Math.PI / 40;
-  }
+const mat=(color,rough=.85,metal=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,...extra});
+const groundMat=mat('#536b43');const ground=new THREE.Mesh(new THREE.PlaneGeometry(520,520),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
+const site=new THREE.Group();scene.add(site);
+const soil= new THREE.Mesh(new THREE.BoxGeometry(43,.32,43),mat('#8c704f'));soil.position.y=.02;soil.receiveShadow=true;site.add(soil);
+const concrete=mat('#b9b9ad',.82);const concreteDark=mat('#777c78',.8);const gold=mat('#c9a45e',.34,.7);const glass=mat('#1e3944',.18,.68,{emissive:'#17313a',emissiveIntensity:.28});
+const treeCount=mobile?390:760;
+const treeGeo=new THREE.ConeGeometry(1.8,7,6);treeGeo.translate(0,4.8,0);
+const trunkGeo=new THREE.CylinderGeometry(.16,.28,3.6,6);trunkGeo.translate(0,1.8,0);
+const foliage=mat('#315c3d');const bark=mat('#594534');
+const treeMesh=new THREE.InstancedMesh(treeGeo,foliage,treeCount);const trunkMesh=new THREE.InstancedMesh(trunkGeo,bark,treeCount);
+treeMesh.castShadow=!mobile;trunkMesh.castShadow=!mobile;scene.add(treeMesh,trunkMesh);
+const trees=[];
+const dummy=new THREE.Object3D();
+for(let i=0;i<treeCount;i++){
+ const a=Math.random()*Math.PI*2,r=27+Math.sqrt(Math.random())*155;
+ const x=Math.cos(a)*r,z=Math.sin(a)*r,s=.65+Math.random()*.8;
+ const inside=Math.abs(x)<28&&Math.abs(z)<28;
+ const item={x,z,s,inside};trees.push(item);
+ dummy.position.set(x,0,z);dummy.scale.setScalar(inside?0:s);dummy.rotation.y=Math.random()*Math.PI;dummy.updateMatrix();treeMesh.setMatrixAt(i,dummy.matrix);
+ dummy.position.set(x,0,z);dummy.scale.setScalar(inside?0:s);dummy.updateMatrix();trunkMesh.setMatrixAt(i,dummy.matrix);
+ const c=new THREE.Color().setHSL(.29+Math.random()*.055,.34,.23+Math.random()*.13);treeMesh.setColorAt(i,c);
 }
+treeMesh.instanceMatrix.needsUpdate=true;trunkMesh.instanceMatrix.needsUpdate=true;
 
-// --- Trees (Optimized for Mobile) ---
-const treeCount = isMobile ? 350 : 1200;
-const firGeo = new THREE.ConeGeometry(1.2, 4, 6);
-firGeo.translate(0, 4, 0);
-const leafMat = std('#d7ddd4', 0.88, 0, { side: THREE.DoubleSide });
-const trees = many(firGeo, leafMat, treeCount);
+function box(parent,w,h,d,material,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=!mobile;o.receiveShadow=true;parent.add(o);return o}
+function cylinder(parent,r1,r2,h,material,x,y,z){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,12),material);o.position.set(x,y,z);o.castShadow=!mobile;parent.add(o);return o}
 
-const trunkGeo = new THREE.CylinderGeometry(0.06, 0.24, 5, 6);
-trunkGeo.translate(0, 2.5, 0);
-const barkMat = std('#4a3f34', 0.9, 0);
-const trunks = many(trunkGeo, barkMat, treeCount);
+// Construction access road and site fence
+const road=box(scene,18,.08,250,mat('#494c43'),-39,.02,0);
+const fenceMat=mat('#aaa99a',.7,.25);
+for(let i=0;i<32;i++){const a=i/32*Math.PI*2,x=Math.cos(a)*24,z=Math.sin(a)*24;box(site,.13,2.2,.13,fenceMat,x,1.1,z)}
+// Foundation excavation, raft and piles
+const excavation=box(site,35,1.1,35,mat('#6d543c'),0,-.48,0);excavation.scale.y=.001;
+const raft=box(site,32,1.1,32,concrete,0,.4,0);raft.scale.y=.001;
+const grid=[];
+for(let i=-12;i<=12;i+=4){grid.push(box(site,1.2,.4,29,concreteDark,i,.9,0));grid.push(box(site,29,.4,1.2,concreteDark,0,.9,i))}
+for(let i=-12;i<=12;i+=6)for(let j=-12;j<=12;j+=6)cylinder(site,.28,.34,5,concreteDark,i,-1.8,j);
 
-for (let i = 0; i < treeCount; i++) {
-  const a = rnd() * Math.PI * 2;
-  const r = 32 + Math.sqrt(rnd()) * 140;
-  const x = Math.cos(a) * r;
-  const z = Math.sin(a) * r;
-  const s = 0.7 + rnd() * 1.1;
-  
-  put(trees, i, x, 0, z, s, s, s, 0, rnd() * Math.PI, 0);
-  put(trunks, i, x, 0, z, s, s, s, 0, rnd() * Math.PI, 0);
-  
-  trees.setColorAt(i, new THREE.Color().setHSL(0.24 + rnd() * 0.08, 0.2, 0.65 + rnd() * 0.2));
+// Construction machines: compact, readable tractor/excavator silhouettes
+function makeMachine(x,z,bodyColor){
+ const g=new THREE.Group();g.position.set(x,.1,z);scene.add(g);
+ const body=mat(bodyColor,.72),dark=mat('#252c2a',.9),glassMat=mat('#9eb9b6',.24,.35);
+ box(g,5,1.3,2.7,body,0,1.15,0);box(g,2.1,1.5,2.1,body,-.7,2.45,0);box(g,1.65,.9,1.75,glassMat,-.7,2.55,0);
+ for(const wx of [-1.65,1.65])for(const wz of [-1.25,1.25]){const w=cylinder(g,.75,.75,.42,dark,wx,.7,wz);w.rotation.x=Math.PI/2}
+ const arm=box(g,.65,5,.7,body,2.6,3.1,0);arm.rotation.z=-.48;box(g,1.2,.5,1.2,dark,4.2,5.1,0);
+ return g;
 }
-trees.instanceMatrix.needsUpdate = true;
-trunks.instanceMatrix.needsUpdate = true;
-if(trees.instanceColor) trees.instanceColor.needsUpdate = true;
+const tractor=makeMachine(-10,12,'#d49b32');const digger=makeMachine(12,-10,'#d5a13b');
+const mixer=makeMachine(-15,-12,'#d7d9d0');
 
-// --- Grand Podium ---
-const podium = new THREE.Group();
-scene.add(podium);
-const podiumMat = std('#b8bcc0', 0.82, 0.08);
-const podiumTrim = std('#8e959c', 0.7, 0.14);
-const gold = std('#d29c26', 0.3, 0.86);
-const lobbyGlass = std('#263442', 0.14, 0.74);
+// Tower assembly: 300 individually animated storeys in one instanced draw call.
+const FLOORS=300,FH=.27,BASE=3.0;
+const floorGeo=new THREE.BoxGeometry(1,.19,1);
+const towerMat=mat('#aebfc0',.2,.58,{emissive:'#18323b',emissiveIntensity:.13});
+const floorMesh=new THREE.InstancedMesh(floorGeo,towerMat,FLOORS);floorMesh.castShadow=!mobile;floorMesh.receiveShadow=true;scene.add(floorMesh);
+const slabGeo=new THREE.BoxGeometry(1,.075,1);const slabMesh=new THREE.InstancedMesh(slabGeo,mat('#d2d0c5',.55,.25),FLOORS);scene.add(slabMesh);
+const sizes=i=>8.7*(1-.38*Math.pow(i/FLOORS,1.15))*(i>95?.94:1)*(i>185?.93:1)*(i>250?.9:1);
+const matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),pos=new THREE.Vector3(),scale=new THREE.Vector3();
+const towerBands=[45,90,100,140,180,190,230,250,275];
+const bands=[];
+for(const n of towerBands){const s=sizes(n)*1.12;const b=box(scene,s,.35,s,gold,0,0,0);b.rotation.y=n*.008;b.userData.floor=n;bands.push(b);b.visible=false}
+const core=box(scene,3,1,3,mat('#d6d0c0'),0,0,0);core.visible=false;
+const podium=box(scene,13,4,13,mat('#b7b8af',.45,.22),0,2.1,0);podium.visible=false;
+for(let side=0;side<4;side++){const g=new THREE.Group();g.rotation.y=side*Math.PI/2;box(g,5,2.8,.24,glass,0,2.1,6.55);box(g,5.8,.18,.4,gold,0,3.65,6.5);scene.add(g);g.visible=false;g.userData.isPodiumFace=true}
 
-box(10.8, 4.2, 10.8, podiumMat, 0, 4.1, 0, podium);
-box(11.4, 0.45, 11.4, podiumTrim, 0, 6.25, 0, podium);
-box(11.2, 0.35, 11.2, podiumTrim, 0, 2.2, 0, podium);
+// crane silhouette, revealed during construction
+const crane=new THREE.Group();scene.add(crane);crane.visible=false;
+box(crane,.5,42,.5,mat('#c7a14e'),-17,21,0);box(crane,27,.5,.5,gold,-4,41,0);box(crane,.3,8,.3,gold,-16,45,0);box(crane,5,.3,.3,gold,8,37,0);
 
-for (let i = 0; i < 4; i++) {
-  const face = new THREE.Group();
-  face.rotation.y = (i * Math.PI) / 2;
-  box(3.4, 3.0, 0.6, lobbyGlass, 0, 3.6, 5.15, face);
-  box(4.2, 0.28, 1.3, gold, 0, 4.9, 5.6, face);
-  for (const px of [-4.4, -2.5, 2.5, 4.4]) {
-    box(0.48, 4.1, 0.52, podiumTrim, px, 4.1, 5.42, face);
-  }
-  podium.add(face);
+// Camera flight path: forest flyover, low pass through worksite, rise with the tower, then grand reveal.
+const path=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(-78,48,105),new THREE.Vector3(-48,36,72),new THREE.Vector3(-24,19,43),
+ new THREE.Vector3(-18,13,20),new THREE.Vector3(15,11,10),new THREE.Vector3(34,25,-12),
+ new THREE.Vector3(23,58,-32),new THREE.Vector3(7,105,-48),new THREE.Vector3(-32,135,-20),
+ new THREE.Vector3(-70,120,48),new THREE.Vector3(-94,90,80)
+],false,'catmullrom',.45);
+const lookPath=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(0,8,0),new THREE.Vector3(0,7,0),new THREE.Vector3(0,4,0),
+ new THREE.Vector3(0,4,0),new THREE.Vector3(0,10,0),new THREE.Vector3(0,24,0),
+ new THREE.Vector3(0,43,0),new THREE.Vector3(0,68,0),new THREE.Vector3(0,90,0),
+ new THREE.Vector3(0,72,0),new THREE.Vector3(0,55,0)
+]);
+const stages=[
+ {at:0,end:4,eyebrow:'THE LAND · BEFORE THE FIRST LINE',title:'Every landmark begins somewhere.',caption:'An untouched forest. A quiet piece of earth. Then a vision takes flight.'},
+ {at:4,end:7,eyebrow:'THE FIRST MOVEMENT · THE SITE OPENS',title:'The ground makes room for a vision.',caption:'Machines move in. The trees give way. The site is cleared and the first footprint is marked.'},
+ {at:7,end:10,eyebrow:'FOUNDATION · BUILT TO CARRY THE FUTURE',title:'Strength begins beneath the surface.',caption:'Earth is excavated. Concrete is poured. Reinforcement locks the foundation into place.'},
+ {at:10,end:18,eyebrow:'THE BUILD · LEVEL BY LEVEL',title:'And then, the skyline begins to rise.',caption:'One floor becomes ten. Ten become a hundred. The structure climbs, storey after storey, all the way to 300.'},
+ {at:18,end:20,eyebrow:'THE LANDMARK · 300 STOREYS',title:'From untouched ground to extraordinary height.',caption:'A bold idea becomes a landmark. Three hundred storeys. One vision, brought to life.'}
+];
+const eyebrow=document.querySelector('#eyebrow'),headline=document.querySelector('#headline'),caption=document.querySelector('#caption'),bar=document.querySelector('#bar'),timeLabel=document.querySelector('#time');
+let start=performance.now(),pausedAt=0,paused=false,lastStage=-1,speechOn=false;
+const duration=20;
+const smooth=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x)};
+function updateStory(t){
+ const index=stages.findIndex(s=>t>=s.at&&t<s.end);const i=index<0?4:index;
+ if(i!==lastStage){const s=stages[i];eyebrow.textContent=s.eyebrow;headline.textContent=s.title;caption.textContent=s.caption;lastStage=i;if(speechOn)speak(s.caption)}
 }
-
-// --- 300-Storey Tower ---
-const F = 300;
-const H = 0.22;
-const Y = 6.5; // Start above podium
-const peak = Y + F * H;
-
-const floorGeo = new THREE.BoxGeometry(1, H * 0.68, 1);
-const floorMat = std('#c7cdd2', 0.16, 0.72, { emissive: col('#23323f'), emissiveIntensity: 0.1 });
-const floors = many(floorGeo, floorMat, F);
-
-const slabGeo = new THREE.BoxGeometry(1, H * 0.32, 1);
-const slabMat = std('#b8bcc0', 0.88, 0.06);
-const slabs = many(slabGeo, slabMat, F);
-
-const size = (i) => {
-  let s = 8 * (1 - 0.46 * Math.pow(i / F, 1.3));
-  if (i >= 100) s *= 0.93;
-  if (i >= 180) s *= 0.91;
-  if (i >= 250) s *= 0.89;
-  return s;
-};
-
-const grey = col('#555c63');
-for (let i = 0; i < F; i++) {
-  const sFloor = size(i);
-  put(floors, i, 0, Y + i * H, 0, sFloor, 1, sFloor, 0, i * 0.007, 0);
-  put(slabs, i, 0, Y + i * H + H * 0.5, 0, sFloor * 1.05, 1, sFloor * 1.05, 0, i * 0.007, 0);
-  floors.setColorAt(i, grey);
+function speak(text){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=.94;u.pitch=.92;u.volume=.85;window.speechSynthesis.speak(u)}
+function setTreeVisibility(progress){
+ // Clear the central construction footprint gradually as the drone arrives.
+ const amount=smooth((progress-3.6)/2.2);
+ for(let i=0;i<trees.length;i++){const tr=trees[i];if(!tr.inside)continue;const s=tr.s*(1-amount);dummy.position.set(tr.x,0,tr.z);dummy.scale.setScalar(s);dummy.rotation.y=0;dummy.updateMatrix();treeMesh.setMatrixAt(i,dummy.matrix);trunkMesh.setMatrixAt(i,dummy.matrix)}
+ treeMesh.instanceMatrix.needsUpdate=true;trunkMesh.instanceMatrix.needsUpdate=true;
 }
-floors.instanceMatrix.needsUpdate = true;
-slabs.instanceMatrix.needsUpdate = true;
-if(floors.instanceColor) floors.instanceColor.needsUpdate = true;
-
-// Golden Belt Bands
-[30, 60, 90, 100, 120, 150, 180, 210, 240, 250, 270].forEach((i) => {
-  const isSetback = (i === 100 || i === 180 || i === 250);
-  const s = size(i) * (isSetback ? 1.22 : 1.15);
-  const m = box(s, isSetback ? 0.38 : 0.24, s, gold, 0, Y + i * H, 0, scene);
-  m.rotation.y = i * 0.007;
-});
-
-// --- Animation Loop ---
-const clock = new THREE.Clock();
-
-function animate() {
-  requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
-  cam.position.y += Math.sin(t * 0.2) * 0.002; // Subtle breathing
-  controls.update();
-  R.render(scene, cam);
+function animateTower(t){
+ const build=smooth((t-10)/8);
+ for(let i=0;i<FLOORS;i++){
+  const stagger=i/FLOORS*.38;
+  const p=smooth((build-stagger)/.62);
+  const y=BASE+i*FH*p;
+  const s=sizes(i);
+  pos.set(0,y,0);q.setFromEuler(new THREE.Euler(0,i*.006,0));scale.set(s,Math.max(.001,p),s);matrix.compose(pos,q,scale);floorMesh.setMatrixAt(i,matrix);
+  pos.set(0,y+.14,0);scale.set(s*1.04,Math.max(.001,p),s*1.04);matrix.compose(pos,q,scale);slabMesh.setMatrixAt(i,matrix);
+ }
+ floorMesh.instanceMatrix.needsUpdate=true;slabMesh.instanceMatrix.needsUpdate=true;
+ for(const b of bands){const p=smooth((build-(b.userData.floor/FLOORS*.38))/.62);b.visible=p>.02;b.position.y=BASE+b.userData.floor*FH*p}
+ podium.visible=t>9.8;core.visible=t>10.1;crane.visible=t>9.5;
+ scene.traverse(o=>{if(o.userData.isPodiumFace)o.visible=t>9.8});
+ const p=smooth((t-9.7)/1.2);excavation.scale.y=Math.max(.001,p);raft.scale.y=Math.max(.001,p);
+ for(const line of grid)line.scale.y=Math.max(.001,p);
 }
-
-// --- Resize Handler ---
-window.addEventListener('resize', () => {
-  cam.aspect = window.innerWidth / window.innerHeight;
-  cam.updateProjectionMatrix();
-  R.setSize(window.innerWidth, window.innerHeight);
-});
-
-animate();
+function frame(now){
+ requestAnimationFrame(frame);
+ let t=paused?pausedAt:((now-start)/1000)%duration;
+ if(!paused&&t<.035&&now-start>duration*1000){start=now;t=0;lastStage=-1}
+ updateStory(t);setTreeVisibility(t);animateTower(t);
+ const u=t/duration;
+ const cp=path.getPoint(u),target=lookPath.getPoint(u);
+ camera.position.copy(cp);camera.lookAt(target);
+ // Subtle drone-like stabilized glide and restrained yaw.
+ camera.position.y+=Math.sin(now*.00045)*.16;
+ renderer.render(scene,camera);
+ bar.style.width=(t/duration*100)+'%';timeLabel.textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:20';
+}
+document.querySelector('#play').addEventListener('click',()=>{start=performance.now();pausedAt=0;paused=false;lastStage=-1;if(speechOn&&'speechSynthesis'in window)window.speechSynthesis.cancel()});
+document.querySelector('#sound').addEventListener('click',()=>{speechOn=!speechOn;document.querySelector('#sound').textContent=speechOn?'Mute narration':'Hear narration';if(speechOn)speak(caption.textContent);else if('speechSynthesis'in window)window.speechSynthesis.cancel()});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.35:1.8))});
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
