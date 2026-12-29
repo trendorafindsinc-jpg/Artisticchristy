@@ -135,7 +135,7 @@ const trunkGeo=new THREE.CylinderGeometry(.22,.43,1,7,1);
 const branchGeo=new THREE.CylinderGeometry(.018,.085,1,5,1);
 const canopyGeo=new THREE.DodecahedronGeometry(1,1);
 const trunkCount=mobile?100:175,branchCount=trunkCount*5,canopyCount=trunkCount*7;
-const trunkMesh=new THREE.InstancedMesh(trunkGeo,barkMats[0],trunkCount);
+const trunkMesh=new THREE.InstancedMesh(trunkGeo,forestMaterial(0xffffff),trunkCount);
 const branchMesh=new THREE.InstancedMesh(branchGeo,barkMats[1],branchCount);
 const canopyMeshes=leafMats.map(m=>new THREE.InstancedMesh(canopyGeo,m,canopyCount));
 const dummy=new THREE.Object3D();
@@ -164,12 +164,12 @@ for(let i=0;i<treePositions.length;i++){
  const height=(tree.species===0?10.5:tree.species===1?8.2:tree.species===2?12.2:9.4)*(0.78+R()*.48);
  const leanX=(R()-.5)*.65,leanZ=(R()-.5)*.65;
  const base=new THREE.Vector3(x,groundY,z),top=new THREE.Vector3(x+leanX,groundY+height,z+leanZ);
- addCylinderInstance(trunkMesh,trunkN++,base,top,.24+R()*.13,.24+R()*.13,[0x49372a,0x624733,0x76563a,0x3f3028,0x856448][Math.floor(R()*5)]);
+ addCylinderInstance(trunkMesh,trunkN++,base,top,.72+R()*.25,.72+R()*.25,[0x49372a,0x624733,0x76563a,0x3f3028,0x856448][Math.floor(R()*5)]);
  // Exposed roots flare into the leaf litter.
  for(let k=0;k<3;k++){
   const a=R()*Math.PI*2,len=.75+R()*.7;
   const rootEnd=new THREE.Vector3(x+Math.cos(a)*len,groundY+.035,z+Math.sin(a)*len);
-  addCylinderInstance(branchMesh,branchN++,base.clone().add(new THREE.Vector3(0,.12,0)),rootEnd,.09,.055);
+  addCylinderInstance(branchMesh,branchN++,base.clone().add(new THREE.Vector3(0,.12,0)),rootEnd,.72,.55);
  }
  // Main boughs radiate at varied heights and angles; finer twigs are implied by canopy.
  for(let k=0;k<5;k++){
@@ -177,7 +177,7 @@ for(let i=0;i<treePositions.length;i++){
   const boughStart=new THREE.Vector3(x+leanX*t,groundY+height*t,z+leanZ*t);
   const reach=height*(.19+R()*.11);
   const boughEnd=boughStart.clone().add(new THREE.Vector3(Math.cos(a)*reach,.12+R()*.42,Math.sin(a)*reach));
-  addCylinderInstance(branchMesh,branchN++,boughStart,boughEnd,.045+R()*.035,.035);
+  addCylinderInstance(branchMesh,branchN++,boughStart,boughEnd,.48+R()*.25,.42);
  }
  // Layered irregular leaf masses: overlapping lobes create a continuous crown silhouette.
  const lobes=tree.species===3?5:7;
@@ -195,7 +195,6 @@ for(let i=0;i<treePositions.length;i++){
   const palette=tree.species===1?6:Math.floor(R()*6);
   const ci=canopyCounts[palette]++;
   canopyMeshes[palette].setMatrixAt(ci,dummy.matrix);
-  canopyMeshes[palette].setColorAt(ci,new THREE.Color(canopyColors[palette]).multiplyScalar(.88+R()*.28));
  }
 }
 trunkMesh.count=trunkN;branchMesh.count=branchN;
@@ -206,7 +205,7 @@ for(let i=0;i<canopyMeshes.length;i++){const mesh=canopyMeshes[i];mesh.count=can
 
 // Uneven undergrowth: instanced grass tufts, low shrubs, stones and fallen limbs.
 const grassGeo=new THREE.ConeGeometry(.055,1,4);
-const grassMesh=new THREE.InstancedMesh(grassGeo,grassMats[0],mobile?1250:2600);
+const grassMesh=new THREE.InstancedMesh(grassGeo,forestMaterial(0xffffff),mobile?1250:2600);
 const shrubMesh=new THREE.InstancedMesh(canopyGeo,leafMats[2],mobile?220:460);
 const rockGeo=new THREE.DodecahedronGeometry(1,0);
 const rockMesh=new THREE.InstancedMesh(rockGeo,rockMat,mobile?110:220);
