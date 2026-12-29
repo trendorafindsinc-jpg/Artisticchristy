@@ -1729,6 +1729,89 @@
   earthPlane.position.y = -0.02;
   earthPlane.receiveShadow = true;
   environmentGroup.add(earthPlane);
+
+  // Natural ground relief: subtle uneven earth instead of a perfectly flat game surface.
+  const terrainGeometry = new THREE.PlaneGeometry(400, 400, 80, 80);
+  const terrainPositions = terrainGeometry.attributes.position;
+  for (let i = 0; i < terrainPositions.count; i++) {
+    const x = terrainPositions.getX(i);
+    const z = terrainPositions.getY(i);
+    const broad = Math.sin(x * 0.035) * Math.cos(z * 0.028) * 0.22;
+    const fine = Math.sin(x * 0.19 + z * 0.13) * 0.045;
+    terrainPositions.setZ(i, broad + fine);
+  }
+  terrainGeometry.computeVertexNormals();
+  earthPlane.geometry.dispose();
+  earthPlane.geometry = terrainGeometry;
+
+  // Perimeter access roads and shoulders around the construction district.
+  const siteRoadMaterial = new THREE.MeshStandardMaterial({
+    color: 0x343638, roughness: 0.96, metalness: 0.0
+  });
+  const roadShoulderMaterial = new THREE.MeshStandardMaterial({
+    color: 0x777064, roughness: 1.0, metalness: 0.0
+  });
+  function addRoad(x, z, width, length, rotationY) {
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(width + 3, 0.12, length + 3), roadShoulderMaterial);
+    shoulder.position.set(x, 0.02, z);
+    shoulder.rotation.y = rotationY;
+    shoulder.receiveShadow = true;
+    environmentGroup.add(shoulder);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(width, length), siteRoadMaterial);
+    road.rotation.set(-Math.PI / 2, 0, 0);
+    road.rotation.y = rotationY;
+    road.position.set(x, 0.09, z);
+    road.receiveShadow = true;
+    environmentGroup.add(road);
+    const dashMaterial = new THREE.MeshBasicMaterial({ color: 0xc8b98e, transparent: true, opacity: 0.65 });
+    for (let p = -length / 2 + 5; p < length / 2 - 3; p += 12) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 4), dashMaterial);
+      dash.rotation.x = -Math.PI / 2;
+      dash.rotation.y = rotationY;
+      dash.position.set(x + Math.sin(rotationY) * p, 0.105, z + Math.cos(rotationY) * p);
+      environmentGroup.add(dash);
+    }
+  }
+  addRoad(0, 86, 13, 190, 0);
+  addRoad(0, -86, 13, 190, 0);
+  addRoad(86, 0, 13, 190, Math.PI / 2);
+  addRoad(-86, 0, 13, 190, Math.PI / 2);
+
+  // Distant urban context: varied low- and mid-rise blocks to establish a real city horizon.
+  const skylineGroup = new THREE.Group();
+  const skylineMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.94 }),
+    new THREE.MeshStandardMaterial({ color: 0x91877a, roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: 0x555b60, roughness: 0.88 })
+  ];
+  const skylineGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const skylineCount = 72;
+  const skyline = new THREE.InstancedMesh(skylineGeometry, skylineMaterials[0], skylineCount);
+  const skylineDummy = new THREE.Object3D();
+  let skylineSeed = 48271;
+  function skylineRandom() {
+    skylineSeed = (skylineSeed * 16807) % 2147483647;
+    return (skylineSeed - 1) / 2147483646;
+  }
+  for (let i = 0; i < skylineCount; i++) {
+    const angle = skylineRandom() * Math.PI * 2;
+    const radius = 118 + skylineRandom() * 62;
+    const width = 8 + skylineRandom() * 18;
+    const depth = 8 + skylineRandom() * 18;
+    const height = 8 + skylineRandom() * 34;
+    skylineDummy.position.set(Math.cos(angle) * radius, height / 2 - 0.05, Math.sin(angle) * radius);
+    skylineDummy.scale.set(width, height, depth);
+    skylineDummy.rotation.y = skylineRandom() * Math.PI;
+    skylineDummy.updateMatrix();
+    skyline.setMatrixAt(i, skylineDummy.matrix);
+    skyline.setColorAt(i, new THREE.Color(skylineMaterials[Math.floor(skylineRandom() * skylineMaterials.length)].color));
+  }
+  skyline.instanceMatrix.needsUpdate = true;
+  if (skyline.instanceColor) skyline.instanceColor.needsUpdate = true;
+  skyline.castShadow = true;
+  skyline.receiveShadow = true;
+  skylineGroup.add(skyline);
+  environmentGroup.add(skylineGroup);
   
   // Plaza (pavers)
   const plaza = new THREE.Mesh(
