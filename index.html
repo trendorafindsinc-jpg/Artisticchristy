@@ -457,7 +457,7 @@ for(let w=0;w<3;w++){
  geo.setAttribute('aDelay',new THREE.Float32BufferAttribute(delays,1));
  geo.setAttribute('aWind',new THREE.Float32BufferAttribute(winds,1));
  const mat=new THREE.ShaderMaterial({
-  transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uCamera:{value:new THREE.Vector3()},uReveal:{value:1},uColor:{value:colors[w]},uFog:{value:260}},
+  transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uCamera:{value:new THREE.Vector3()},uReveal:{value:1},uSketchOpacity:{value:1},uColor:{value:colors[w]},uFog:{value:260}},
   vertexShader:`attribute float aSeed; attribute float aAlpha; attribute float aDelay; attribute float aWind;
    uniform float uTime; uniform vec3 uCamera; uniform float uReveal; uniform float uFog;
    varying float vAlpha; varying float vReveal;
@@ -473,8 +473,8 @@ for(let w=0;w<3;w++){
     vReveal=step(aDelay,uReveal);
     gl_Position=projectionMatrix*mv;
    }`,
-  fragmentShader:`uniform vec3 uColor; varying float vAlpha; varying float vReveal;
-   void main(){if(vReveal<.5)discard;gl_FragColor=vec4(uColor,vAlpha);}`
+  fragmentShader:`uniform vec3 uColor; uniform float uSketchOpacity; varying float vAlpha; varying float vReveal;
+   void main(){if(vReveal<.5)discard;gl_FragColor=vec4(uColor,vAlpha*uSketchOpacity);}`
  });
  materials.push(mat);scene.add(new THREE.LineSegments(geo,mat));
 }
@@ -521,10 +521,10 @@ function frame(now){
  let t=((now-start)/1000)%duration;
  if(now-start>duration*1000&&t<.04){start=now;t=0;lastStage=-1}
  updateStory(t);
- const reveal=smooth((t-2.1)/4.8);
+ const reveal=smooth((t-.15)/2.8);
  const build=smooth((t-9.6)/8.1);
  const {p,look}=sample(cameraKeys,t);camera.position.copy(p);camera.lookAt(look);
- for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal*(1-smooth((t-3.1)/4.6))}
+ for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal;m.uniforms.uSketchOpacity.value=1-smooth((t-3.1)/4.6)}
  // The tower's own lines are delayed into the ascent window via their per-line
  // cluster timing; the global reveal continues to draw the surrounding sketch.
  const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:1);dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
