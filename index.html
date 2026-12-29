@@ -151,7 +151,7 @@ const soilCanvas=document.createElement('canvas');soilCanvas.width=soilCanvas.he
 const trunkGeo=new THREE.CylinderGeometry(.22,.43,1,7,1);
 const branchGeo=new THREE.CylinderGeometry(.018,.085,1,5,1);
 const canopyGeo=new THREE.DodecahedronGeometry(1,1);
-const trunkCount=mobile?100:175,branchCount=trunkCount*5,canopyCount=trunkCount*7;
+const trunkCount=mobile?100:175,branchCount=trunkCount*8,canopyCount=trunkCount*7;
 const trunkMesh=new THREE.InstancedMesh(trunkGeo,forestMaterial(0xffffff),trunkCount);
 const branchMesh=new THREE.InstancedMesh(branchGeo,barkMats[1],branchCount);
 const canopyMeshes=leafMats.map(m=>new THREE.InstancedMesh(canopyGeo,m,canopyCount));
