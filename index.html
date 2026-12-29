@@ -218,7 +218,8 @@ function sample(keys,t){
  const prev=keys[Math.max(0,n-1)],next=keys[Math.min(keys.length-1,n+2)];
  const curve=new THREE.CatmullRomCurve3([prev.p,a.p,b.p,next.p],false,'catmullrom',.35);
  const lookCurve=new THREE.CatmullRomCurve3([prev.look,a.look,b.look,next.look],false,'catmullrom',.35);
- const segmentT=(1+u)/3;\n return {p:curve.getPoint(segmentT),look:lookCurve.getPoint(segmentT)};
+ const segmentT=(1+u)/3;
+ return {p:curve.getPoint(segmentT),look:lookCurve.getPoint(segmentT)};
 }
 const stages=[
  {at:0,end:4,eyebrow:'01 / THE LAND',title:'A vision, drawn in space.',caption:'The drone enters a forest built from living architectural outlines.'},
