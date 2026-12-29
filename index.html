@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111b">
-<title>300 Storeys — Construction Site Experience</title>
+<title>Two-Storey Home — Built Step by Step</title>
 <style>
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#dcebf0;background:#07111b}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#07111b}canvas{display:block;width:100%;height:100%;outline:0}
@@ -25,12 +25,12 @@ button{border:1px solid rgba(131,181,198,.55);background:rgba(8,26,38,.8);color:
 </style>
 </head>
 <body>
-<canvas id="world" aria-label="A continuous drone flight through a realistic 300-storey construction site"></canvas>
+<canvas id="world" aria-label="A step-by-step construction sequence for a two-storey home"></canvas>
 <div id="hud"></div>
-<header id="top"><div class="brand">ARTISTIC CHRISTY<small>300 STOREYS · ACTIVE CONSTRUCTION</small></div><div class="tag">LIVE CONSTRUCTION · VISUAL STUDY</div></header>
-<main id="story" aria-live="polite"><div id="eyebrow">01 / THE LAND</div><h1 id="headline">A vision, drawn in space.</h1><p id="caption">A continuous flight through a construction site, represented entirely as a three-dimensional line drawing.</p></main>
-<div id="hint">Continuous camera flight · 300 levels</div>
-<footer id="bottom"><button id="replay" type="button">Replay drawing</button><div id="progress"><div id="bar"></div></div><span id="time">00:00 / 00:20</span></footer>
+<header id="top"><div class="brand">ARTISTIC CHRISTY<small>TWO-STOREY HOME · BUILD SEQUENCE</small></div><div class="tag">BUILD SEQUENCE · VISUAL STUDY</div></header>
+<main id="story" aria-live="polite"><div id="eyebrow">01 / THE LAND</div><h1 id="headline">A vision, drawn in space.</h1><p id="caption">Watch a home take shape from cleared ground to a finished two-storey building.</p></main>
+<div id="hint">Ground clearing · structure · finishing</div>
+<footer id="bottom"><button id="replay" type="button">Replay construction</button><div id="progress"><div id="bar"></div></div><span id="time">00:00 / 00:30</span></footer>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -314,9 +314,9 @@ function truck(x,z,s=1){
 }
 truck(-10,12,1.1);truck(12,-10,.9);
 
-// 04/05 — TOWER: 300 floors, bracing, core, facade mullions and landmark crown.
-const FLOORS=300,FH=.43,BASE=2.7;
-function floorSize(i){return 8.8*(1-.34*Math.pow(i/FLOORS,1.15))*(i>90?.96:1)*(i>180?.94:1)*(i>250?.9:1)}
+// 04/05 — TWO-STOREY HOME: ground floor, upper floor and roof structure.
+const FLOORS=2,FH=3.15,BASE=.35;
+function floorSize(i){return 20;}
 for(let i=0;i<FLOORS;i++){
  const y=BASE+i*FH,s=floorSize(i),h=s/2,inner=s*.31/2;
  const c=[[-h,-h],[h,-h],[h,h],[-h,h]],core=[[-inner,-inner],[inner,-inner],[inner,inner],[-inner,inner]];
@@ -387,14 +387,16 @@ gravelMat.map=makeNoiseTexture('#9a8061','#554331',1200);gravelMat.needsUpdate=t
 
 function instancedBoxes(items,mat){
  if(!items.length)return null;
- const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,items.length);
+ const groups=new Map();for(const item of items){const stage=item.stage??0;if(!groups.has(stage))groups.set(stage,[]);groups.get(stage).push(item);}
  const dummy=new THREE.Object3D();
- for(let i=0;i<items.length;i++){
-  const q=items[i];dummy.position.set(q.x,q.y,q.z);dummy.rotation.set(q.rx||0,q.ry||0,q.rz||0);dummy.scale.set(q.w,q.h,q.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+ for(const [stage,group] of groups){
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,group.length);
+  for(let i=0;i<group.length;i++){const q=group[i];dummy.position.set(q.x,q.y,q.z);dummy.rotation.set(q.rx||0,q.ry||0,q.rz||0);dummy.scale.set(q.w,q.h,q.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}
+  mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.buildStage=stage;constructionMeshes.push(mesh);realSite.add(mesh);
  }
- mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;realSite.add(mesh);return mesh;
 }
-function makeBox(x,y,z,w,h,d,mat,rx=0,ry=0,rz=0){return {x,y,z,w,h,d,rx,ry,rz,mat};}
+const constructionMeshes=[];
+function makeBox(x,y,z,w,h,d,mat,rx=0,ry=0,rz=0,stage=0){return {x,y,z,w,h,d,rx,ry,rz,mat,stage};}
 const slabs=[],columns=[],beams=[],coreWalls=[],rebar=[],scaffold=[],nets=[],glass=[],barriers=[],siteSteel=[],siteEarth=[],siteGravel=[],siteCabins=[],vehicles=[],vehicleWheels=[],craneParts=[];
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(520,520),earthMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;realSite.add(ground);
 const gravelPad=new THREE.Mesh(new THREE.PlaneGeometry(112,92),gravelMat);gravelPad.rotation.x=-Math.PI/2;gravelPad.position.set(0,-.08,0);realSite.add(gravelPad);
@@ -405,42 +407,43 @@ instancedBoxes([
  makeBox(-26,-.02,0,5,.22,60,gravelMat),makeBox(26,-.02,0,5,.22,60,gravelMat),
  makeBox(0,-.04,-29,70,.18,5,gravelMat),makeBox(0,-.04,29,70,.18,5,gravelMat)
 ],edgeConcreteMat);
-// Tower: full 300-storey concrete frame with slabs, columns, beams and core.
+// Two-storey concrete frame: each level is revealed only after the previous stage.
 for(let i=0;i<FLOORS;i++){
- const y=BASE+i*FH,s=floorSize(i),half=s/2,thick=i<24?.22:.16;
- const opening=s*.76,strip=Math.max(.18,(s-opening)/2),offset=(s+opening)/4;slabs.push(makeBox(0,y,-offset,s,thick,strip,concreteMat),makeBox(0,y,offset,s,thick,strip,concreteMat),makeBox(-offset,y,0,strip,thick,opening,concreteMat),makeBox(offset,y,0,strip,thick,opening,concreteMat));
+ const buildStage=3+i,y=BASE+i*FH,s=floorSize(i),half=s/2,thick=.22;
+ const opening=s*.76,strip=Math.max(.18,(s-opening)/2),offset=(s+opening)/4;slabs.push(makeBox(0,y,-offset,s,thick,strip,concreteMat,0,0,0,buildStage),makeBox(0,y,offset,s,thick,strip,concreteMat,0,0,0,buildStage),makeBox(-offset,y,0,strip,thick,opening,concreteMat,0,0,0,buildStage),makeBox(offset,y,0,strip,thick,opening,concreteMat,0,0,0,buildStage));
  for(const [x,z] of [[-half,-half],[half,-half],[half,half],[-half,half]]){
-  columns.push(makeBox(x,y+FH*.5,z,.48,FH,.48,edgeConcreteMat));
-  rebar.push(makeBox(x,y+FH*.5,z,.12,FH*.94,.12,rustMat));
+  columns.push(makeBox(x,y+FH*.5,z,.48,FH,.48,edgeConcreteMat,0,0,0,buildStage));
+  rebar.push(makeBox(x,y+FH*.5,z,.12,FH*.94,.12,rustMat,0,0,0,buildStage));
  }
  const inner=s*.31/2,iw= Math.max(.22,inner*2);
- coreWalls.push(makeBox(0,y+FH*.5,-inner,iw,FH,.22,concreteMat),makeBox(0,y+FH*.5,inner,iw,FH,.22,concreteMat),
-                makeBox(-inner,y+FH*.5,0,.22,FH,iw,concreteMat),makeBox(inner,y+FH*.5,0,.22,FH,iw,concreteMat));
+ coreWalls.push(makeBox(0,y+FH*.5,-inner,iw,FH,.22,concreteMat,0,0,0,buildStage),makeBox(0,y+FH*.5,inner,iw,FH,.22,concreteMat,0,0,0,buildStage),
+                makeBox(-inner,y+FH*.5,0,.22,FH,iw,concreteMat,0,0,0,buildStage),makeBox(inner,y+FH*.5,0,.22,FH,iw,concreteMat,0,0,0,buildStage));
  for(const [x,z,axis] of [[0,-half,0],[half,0,Math.PI/2],[0,half,0],[-half,0,Math.PI/2]]){
-  beams.push(makeBox(x,y+FH*.35,z,s,.24,.34,edgeConcreteMat,0,axis,0));
+  beams.push(makeBox(x,y+FH*.35,z,s,.24,.34,edgeConcreteMat,0,axis,0,buildStage));
  }
  // Finished glazed podium floors, with a concrete frame above.
- if(i<22){
+ if(i<2){
   const g=half-.12;
-  glass.push(makeBox(0,y+FH*.48,-g,s-.5,FH*.72,.035,glassMat),makeBox(0,y+FH*.48,g,s-.5,FH*.72,.035,glassMat),
-             makeBox(-g,y+FH*.48,0,.035,FH*.72,s-.5,glassMat),makeBox(g,y+FH*.48,0,.035,FH*.72,s-.5,glassMat));
+  glass.push(makeBox(0,y+FH*.48,-g,s-.5,FH*.72,.035,glassMat,0,0,0,5),makeBox(0,y+FH*.48,g,s-.5,FH*.72,.035,glassMat,0,0,0,5),
+             makeBox(-g,y+FH*.48,0,.035,FH*.72,s-.5,glassMat,0,0,0,5),makeBox(g,y+FH*.48,0,.035,FH*.72,s-.5,glassMat,0,0,0,5));
  }
  // Scaffolding, guard rails and green safety mesh on active lower/mid levels.
- if(i<32&&i%2===0){
+ if(i===1){
   const out=half+.85;
   for(const [x,z] of [[-out,-out],[out,-out],[out,out],[-out,out]]){
-   scaffold.push(makeBox(x,y+FH,z,.09,FH*2,.09,steelMat));
+   scaffold.push(makeBox(x,y+FH,z,.09,FH*2,.09,steelMat,0,0,0,5));
   }
-  for(const z of [-out,out])scaffold.push(makeBox(0,y+FH*1.8,z,s+1.7,.075,.075,steelMat));
-  for(const x of [-out,out])scaffold.push(makeBox(x,y+FH*1.8,0,.075,.075,s+1.7,steelMat));
-  if(i<18){nets.push(makeBox(0,y+FH,-out,s+1.8,FH*1.8,.025,netMat),makeBox(0,y+FH,out,s+1.8,FH*1.8,.025,netMat));}
+  for(const z of [-out,out])scaffold.push(makeBox(0,y+FH*1.8,z,s+1.7,.075,.075,steelMat,0,0,0,5));
+  for(const x of [-out,out])scaffold.push(makeBox(x,y+FH*1.8,0,.075,.075,s+1.7,steelMat,0,0,0,5));
+  nets.push(makeBox(0,y+FH,-out,s+1.8,FH*1.8,.025,netMat,0,0,0,5),makeBox(0,y+FH,out,s+1.8,FH*1.8,.025,netMat,0,0,0,5));
  }
 }
-// Dense rebar cages and formwork on the unfinished uppermost floors.
-for(let level=FLOORS-10;level<FLOORS;level++){
+// Roof parapet and light roof framing are the final structural stage.
+slabs.push(makeBox(0,BASE+FLOORS*FH,0,20,.24,20,concreteMat,0,0,0,5));
+for(let level=FLOORS-1;level<FLOORS;level++){
  const y=BASE+level*FH,half=floorSize(level)/2;
  for(let x=-half;x<=half+.01;x+=1.05)for(const z of [-half,half]){
-  rebar.push(makeBox(x,y+FH*.5,z,.035,FH*1.8,.035,rustMat));
+  rebar.push(makeBox(x,y+FH*.5,z,.035,FH*1.8,.035,rustMat,0,0,0,5));
  }
  for(let z=-half;z<=half+.01;z+=1.05)for(const x of [-half,half]){
   rebar.push(makeBox(x,y+FH*.5,z,.035,FH*1.8,.035,rustMat));
@@ -616,19 +619,16 @@ for(let w=0;w<3;w++){
  materials.push(mat);scene.add(new THREE.LineSegments(geo,mat));
 }
 
-// Existing camera choreography — same keyframes, scene boundaries and 20s runtime.
+// Low-altitude camera choreography follows each construction operation.
 const cameraKeys=[
- {t:0,p:v(-78,43,96),look:v(0,8,0)},
- {t:2.5,p:v(-45,29,62),look:v(0,5,0)},
- {t:4.5,p:v(-19,11,29),look:v(0,1,0)},
- {t:6.3,p:v(-9,5,13),look:v(0,0,0)},
- {t:8.2,p:v(-5,2.5,5),look:v(0,2,0)},
- {t:10,p:v(-3,3.5,1.2),look:v(0,7,0)},
- {t:12,p:v(-2.1,15,.8),look:v(0,23,0)},
- {t:14,p:v(-1.8,43,.6),look:v(0,51,0)},
- {t:16,p:v(-1.4,82,.4),look:v(0,90,0)},
- {t:18,p:v(-5,112,14),look:v(0,75,0)},
- {t:20,p:v(-66,105,82),look:v(0,65,0)}
+ {t:0,p:v(-42,18,48),look:v(0,1,0)},
+ {t:4,p:v(-25,10,30),look:v(0,0,0)},
+ {t:8,p:v(-13,5,18),look:v(0,0,0)},
+ {t:12,p:v(-9,4,12),look:v(0,1.5,0)},
+ {t:16,p:v(-8,5,11),look:v(0,3.2,0)},
+ {t:20,p:v(-7,8,12),look:v(0,4.5,0)},
+ {t:24,p:v(-11,10,17),look:v(0,4.5,0)},
+ {t:30,p:v(-28,14,34),look:v(0,3,0)}
 ];
 function sample(keys,t){
  let n=0;while(n<keys.length-2&&t>keys[n+1].t)n++;
@@ -640,15 +640,16 @@ function sample(keys,t){
  return {p:curve.getPoint(segmentT),look:lookCurve.getPoint(segmentT)};
 }
 const stages=[
- {at:0,end:4,eyebrow:'01 / THE LAND',title:'A vision, drawn in space.',caption:'The drone enters a forest built from living architectural outlines.'},
- {at:4,end:7,eyebrow:'02 / THE SITE',title:'The ground opens up.',caption:'The camera descends through the cleared site towards the excavation.'},
- {at:7,end:10,eyebrow:'03 / THE FOUNDATION',title:'Through the structure beneath.',caption:'Fly between piles, reinforcement cages and the foundation grid.'},
- {at:10,end:18,eyebrow:'04 / THE ASCENT',title:'Rise through the 300-storey frame.',caption:'The camera climbs inside the building, passing through each emerging structural level.'},
- {at:18,end:20,eyebrow:'05 / THE LANDMARK',title:'A complete drawing in the sky.',caption:'The camera clears the roofline to reveal the full architectural wireframe.'}
+ {at:0,end:4,eyebrow:'01 / CLEARING THE LAND',title:'First, prepare the ground.',caption:'Trees and undergrowth are cleared, the site is opened and the building footprint is marked.'},
+ {at:4,end:8,eyebrow:'02 / EXCAVATION',title:'Excavate and set out.',caption:'The ground is cut to level; foundation trenches and footing positions are prepared.'},
+ {at:8,end:12,eyebrow:'03 / FOUNDATION',title:'Build from the base.',caption:'Reinforcement, formwork and concrete footings establish the foundation.'},
+ {at:12,end:17,eyebrow:'04 / GROUND FLOOR',title:'Raise the pillars.',caption:'Ground-floor columns rise, followed by beams and the first suspended slab.'},
+ {at:17,end:23,eyebrow:'05 / FIRST FLOOR',title:'Build the upper level.',caption:'The second set of columns, beams and floor structure takes shape.'},
+ {at:23,end:30,eyebrow:'06 / ROOF & FINISHING',title:'Complete the two-storey home.',caption:'Roof framing, parapets, windows, exterior finishes and the completed building are revealed.'}
 ];
 const eyebrow=document.querySelector('#eyebrow'),headline=document.querySelector('#headline'),caption=document.querySelector('#caption');
 let start=performance.now(),lastStage=-1;
-const duration=20,smooth=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x)};
+const duration=30,smooth=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x)};
 function updateStory(t){
  const found=stages.findIndex(s=>t>=s.at&&t<s.end),i=found<0?4:found;
  if(i!==lastStage){const s=stages[i];eyebrow.textContent=s.eyebrow;headline.textContent=s.title;caption.textContent=s.caption;lastStage=i}
@@ -664,9 +665,9 @@ function frame(now){
  for(const m of materials){m.uniforms.uTime.value=now*.001;m.uniforms.uCamera.value.copy(camera.position);m.uniforms.uReveal.value=reveal;m.uniforms.uSketchOpacity.value=1-smooth((t-3.1)/4.6)}
  // The tower's own lines are delayed into the ascent window via their per-line
  // cluster timing; the global reveal continues to draw the surrounding sketch.
- const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:m===contactMat?.26:1);const forestFade=1-smooth((t-1.8)/3.7);for(const m of forestMaterials)m.opacity=forestFade*(m===forestParticleMat?.48:1);forestEnvironment.visible=forestFade>.002;forestParticles.rotation.y=now*.000025;dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
+ const realismFade=smooth((t-2.0)/4.7);for(const m of realMaterials)m.opacity=realismFade*(m===glassMat?.72:m===netMat?.46:m===trackMat?.55:m===puddleMat?.72:m===contactMat?.26:1);const buildStage=t<8?0:t<12?2:t<17?3:t<23?4:5;for(const mesh of constructionMeshes)mesh.visible=(mesh.userData.buildStage??0)<=buildStage;const forestFade=1-smooth((t-1.8)/3.7);for(const m of forestMaterials)m.opacity=forestFade*(m===forestParticleMat?.48:1);forestEnvironment.visible=forestFade>.002;forestParticles.rotation.y=now*.000025;dustMat.uniforms.uTime.value=now*.001;dustMat.uniforms.uOpacity.value=realismFade*.62;renderer.render(scene,camera);
  document.querySelector('#bar').style.width=(t/duration*100)+'%';
- document.querySelector('#time').textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:20';
+ document.querySelector('#time').textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:30';
 }
 document.querySelector('#replay').addEventListener('click',()=>{start=performance.now();lastStage=-1});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.25:1.65))});
