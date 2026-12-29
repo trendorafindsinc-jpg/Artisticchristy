@@ -1745,8 +1745,9 @@
   earthPlane.geometry = terrainGeometry;
 
   // Perimeter access roads and shoulders around the construction district.
+  const siteRoadTexture = makeSiteSurfaceTexture('#343638', 900, 4511);
   const siteRoadMaterial = new THREE.MeshStandardMaterial({
-    color: 0x343638, roughness: 0.96, metalness: 0.0
+    color: 0xffffff, map: siteRoadTexture, roughness: 0.96, metalness: 0.0
   });
   const roadShoulderMaterial = new THREE.MeshStandardMaterial({
     color: 0x777064, roughness: 1.0, metalness: 0.0
@@ -1828,6 +1829,152 @@
   const safetyMat = new THREE.MeshStandardMaterial({ color: 0xd4a52f, roughness: 0.82 });
   const gravelMat = new THREE.MeshStandardMaterial({ color: 0x827b6c, roughness: 1.0 });
 
+  // High-frequency material detail: packed earth, exposed cut soil and cast concrete.
+  function makeSiteSurfaceTexture(base, count, seedOffset) {
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 512, 512);
+    let seed = seedOffset;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    const pixels = ctx.getImageData(0, 0, 512, 512);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const n = (rnd() - 0.5) * 34;
+      pixels.data[i] = Math.max(0, Math.min(255, pixels.data[i] + n));
+      pixels.data[i+1] = Math.max(0, Math.min(255, pixels.data[i+1] + n));
+      pixels.data[i+2] = Math.max(0, Math.min(255, pixels.data[i+2] + n));
+    }
+    ctx.putImageData(pixels, 0, 0);
+    for (let i = 0; i < count; i++) {
+      const x = rnd() * 512, y = rnd() * 512;
+      const radius = 1 + rnd() * 8;
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(35,27,19,0.18)' : 'rgba(211,190,153,0.15)';
+      ctx.beginPath(); ctx.ellipse(x,y,radius*1.8,radius, rnd()*Math.PI,0,Math.PI*2); ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3,3);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+  const soilTexture = makeSiteSurfaceTexture('#66503a', 1700, 9127);
+  const cutSoilTexture = makeSiteSurfaceTexture('#51402f', 1300, 7711);
+  const concreteTexture = createConcreteTexture(512, '#85827b', '#55524d');
+  const concreteRoughness = createRoughnessMap(512);
+  soilMat.map = soilTexture;
+  soilMat.bumpMap = soilTexture;
+  soilMat.bumpScale = 0.24;
+  cutSoilMat.map = cutSoilTexture;
+  cutSoilMat.bumpMap = cutSoilTexture;
+  cutSoilMat.bumpScale = 0.34;
+  compactedMat.map = soilTexture;
+  compactedMat.bumpMap = soilTexture;
+  compactedMat.bumpScale = 0.16;
+  concreteSiteMat.map = concreteTexture;
+  concreteSiteMat.roughnessMap = concreteRoughness;
+  concreteSiteMat.bumpMap = concreteTexture;
+  concreteSiteMat.bumpScale = 0.045;
+  wetConcreteMat.map = concreteTexture;
+  wetConcreteMat.roughness = 0.38;
+  wetConcreteMat.metalness = 0.04;
+  gravelMat.map = soilTexture;
+  gravelMat.bumpMap = soilTexture;
+  gravelMat.bumpScale = 0.18;
+
+  // Subtle tyre ruts pressed into the haul route, with irregular muddy edges.
+  const rutMat = new THREE.MeshStandardMaterial({ color: 0x403326, roughness: 1.0 });
+  for (let side = -1; side <= 1; side += 2) {
+    const points = [];
+    for (let i = 0; i <= 12; i++) {
+      const z = 23 + i * 1.85;
+      const x = side * 1.65 + Math.sin(i * 0.7) * 0.13;
+      points.push(new THREE.Vector3(x, 0.045, z));
+    }
+    const rutCurve = new THREE.CatmullRomCurve3(points);
+    const rut = new THREE.Mesh(new THREE.TubeGeometry(rutCurve, 36, 0.11, 5, false), rutMat);
+    rut.receiveShadow = true;
+    siteGroup.add(rut);
+  }
+
+  // Shallow, broken-edged rainwater pools in low points of the compacted ground.
+  const puddleMat = new THREE.MeshStandardMaterial({
+    color: 0x555b5a, roughness: 0.2, metalness: 0.08,
+    transparent: true, opacity: 0.62
+  });
+  [[-12,7,3.4,1.5],[8,15,2.6,1.1],[17,-7,2.0,1.4],[-7,-16,2.8,1.0]].forEach(([x,z,w,d]) => {
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 28), puddleMat);
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(x, 0.012, z);
+    puddle.scale.set(w, d, 1);
+    siteGroup.add(puddle);
+  });
+
+  // Excavator parked on the excavated edge. Layered track, rollers, cab and articulated boom.
+  const excavator = new THREE.Group();
+  excavator.position.set(-27, 0.12, 14);
+  const machineYellow = new THREE.MeshStandardMaterial({ color: 0xb88b35, roughness: 0.76, metalness: 0.12 });
+  const machineDark = new THREE.MeshStandardMaterial({ color: 0x292d2e, roughness: 0.9, metalness: 0.22 });
+  const machineGlass = new THREE.MeshStandardMaterial({ color: 0x273943, roughness: 0.22, metalness: 0.28 });
+  const hydraulicMat = new THREE.MeshStandardMaterial({ color: 0x777b79, roughness: 0.38, metalness: 0.82 });
+  function machineBeam(a, b, radius, material) {
+    const va = new THREE.Vector3(a[0],a[1],a[2]);
+    const vb = new THREE.Vector3(b[0],b[1],b[2]);
+    const delta = new THREE.Vector3().subVectors(vb,va);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius*0.82,radius,delta.length(),8),material);
+    mesh.position.copy(va).add(vb).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+    mesh.castShadow = true;
+    excavator.add(mesh);
+    return mesh;
+  }
+  [-1,1].forEach(side => {
+    const track = new THREE.Mesh(new THREE.BoxGeometry(5.7,0.92,1.12),machineDark);
+    track.position.set(-0.5,0.62,side*1.12);
+    track.castShadow = true; excavator.add(track);
+    for(let i=0;i<9;i++){
+      const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.16,12),steelSiteMat);
+      roller.rotation.x = Math.PI/2;
+      roller.position.set(-2.8+i*0.58,0.62,side*1.72);
+      excavator.add(roller);
+    }
+    for(let i=0;i<19;i++){
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.08,1.17),steelSiteMat);
+      shoe.position.set(-3.25+i*0.31,0.62,side*1.12);
+      excavator.add(shoe);
+    }
+  });
+  const undercarriage = new THREE.Mesh(new THREE.BoxGeometry(3.4,0.55,1.45),machineDark);
+  undercarriage.position.set(-0.5,1.12,0); excavator.add(undercarriage);
+  const counterweight = new THREE.Mesh(new THREE.BoxGeometry(2.2,1.25,2.0),machineYellow);
+  counterweight.position.set(-2.0,1.8,0); counterweight.castShadow=true; excavator.add(counterweight);
+  const engineDeck = new THREE.Mesh(new THREE.BoxGeometry(2.7,0.72,1.9),machineYellow);
+  engineDeck.position.set(-0.45,1.85,0); engineDeck.castShadow=true; excavator.add(engineDeck);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7,2.0,1.7),machineDark);
+  cab.position.set(0.95,2.55,0); cab.castShadow=true; excavator.add(cab);
+  const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.48,1.48,1.76),machineGlass);
+  cabGlass.position.set(1.0,2.72,0); excavator.add(cabGlass);
+  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.95,0.18,1.95),machineYellow);
+  cabRoof.position.set(0.95,3.62,0); excavator.add(cabRoof);
+  machineBeam([0.2,2.0,0],[2.5,4.6,0],0.42,machineYellow);
+  machineBeam([2.5,4.6,0],[5.4,2.0,0],0.29,machineYellow);
+  machineBeam([2.45,4.45,0],[4.65,2.0,0],0.055,hydraulicMat);
+  machineBeam([0.5,2.2,0],[2.25,4.35,0],0.075,hydraulicMat);
+  const bucket = new THREE.Mesh(new THREE.BoxGeometry(1.25,0.72,1.05),machineDark);
+  bucket.position.set(5.55,1.45,0);
+  bucket.rotation.z = -0.48;
+  bucket.castShadow=true; excavator.add(bucket);
+  for(let i=0;i<5;i++){
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.11,0.38,5),steelSiteMat);
+    tooth.rotation.z = -Math.PI/2;
+    tooth.position.set(6.15,1.12,-0.42+i*0.21);
+    excavator.add(tooth);
+  }
+  siteGroup.add(excavator);
+
+
   // A proper excavated footprint. The tower footprint remains centred at the origin;
   // the surrounding access roads stay outside the fenced construction compound.
   const excavation = new THREE.Mesh(new THREE.BoxGeometry(43, 2.5, 43), cutSoilMat);
@@ -1890,6 +2037,7 @@
   ];
   footingPositions.forEach(([x,z], index) => {
     const cap = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 4.2), concreteSiteMat);
+    cap.geometry.computeVertexNormals();
     cap.position.set(x, 0.38, z);
     cap.castShadow = true; cap.receiveShadow = true;
     siteGroup.add(cap);
