@@ -127,7 +127,8 @@ const terrainPos=terrainGeo.attributes.position;
 for(let i=0;i<terrainPos.count;i++){const x=terrainPos.getX(i),z=terrainPos.getZ(i);terrainPos.setY(i,terrainHeight(x,z));}
 terrainGeo.computeVertexNormals();
 const terrain=new THREE.Mesh(terrainGeo,soilMat);terrain.position.y=-.04;terrain.receiveShadow=!mobile;forestEnvironment.add(terrain);
-const litter=new THREE.Mesh(new THREE.PlaneGeometry(330,330),litterMat);litter.rotation.x=-Math.PI/2;litter.position.y=-.015;forestEnvironment.add(litter);
+// Fine organic soil variation, rather than a flat overlay plane.
+const soilCanvas=document.createElement('canvas');soilCanvas.width=soilCanvas.height=128;const soilCtx=soilCanvas.getContext('2d');soilCtx.fillStyle='#554333';soilCtx.fillRect(0,0,128,128);for(let i=0;i<1700;i++){soilCtx.globalAlpha=.035+Math.random()*.12;soilCtx.fillStyle=Math.random()>.5?'#b19a70':'#241e17';soilCtx.beginPath();soilCtx.arc(Math.random()*128,Math.random()*128,.3+Math.random()*1.8,0,Math.PI*2);soilCtx.fill();}soilCtx.globalAlpha=1;const soilTexture=new THREE.CanvasTexture(soilCanvas);soilTexture.wrapS=soilTexture.wrapT=THREE.RepeatWrapping;soilTexture.repeat.set(5,5);soilTexture.colorSpace=THREE.SRGBColorSpace;soilMat.map=soilTexture;soilMat.needsUpdate=true;
 
 // One tapered trunk and branch instance buffer; one canopy buffer per foliage palette.
 const trunkGeo=new THREE.CylinderGeometry(.22,.43,1,7,1);
