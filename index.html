@@ -1,2849 +1,887 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MERIDIAN TOWER — Architectural Experience</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  
-  html, body {
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: #0a0a0f;
-    font-family: 'Helvetica Neue', Arial, sans-serif;
-    color: #fff;
-    -webkit-font-smoothing: antialiased;
-  }
-  
-  #canvas-container {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-  }
-  
-  canvas { display: block; }
-  
-  /* Film grain overlay */
-  #grain {
-    position: fixed;
-    inset: 0;
-    z-index: 8;
-    pointer-events: none;
-    opacity: 0.08;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-    animation: grain-shift 0.5s steps(3) infinite;
-  }
-  @keyframes grain-shift {
-    0% { transform: translate(0,0); }
-    33% { transform: translate(-5%,3%); }
-    66% { transform: translate(4%,-4%); }
-    100% { transform: translate(0,0); }
-  }
-  
-  /* Lens glow */
-  #lens-glow {
-    position: fixed;
-    inset: 0;
-    z-index: 7;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 1.5s ease;
-    background: radial-gradient(circle at 70% 30%, rgba(255,200,140,0.25) 0%, rgba(255,180,120,0.08) 20%, transparent 50%);
-    mix-blend-mode: screen;
-  }
-  body.phase-reveal #lens-glow { opacity: 1; }
-  
-  /* Loading Screen */
-  #loader {
-    position: fixed;
-    inset: 0;
-    background: #0a0a0f;
-    z-index: 1000;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    transition: opacity 1s ease;
-  }
-  #loader.hidden { opacity: 0; pointer-events: none; }
-  .loader-logo {
-    font-size: 14px;
-    letter-spacing: 8px;
-    color: #8a9ba8;
-    margin-bottom: 40px;
-    font-weight: 300;
-  }
-  .loader-bar {
-    width: 200px;
-    height: 1px;
-    background: rgba(255,255,255,0.1);
-    position: relative;
-    overflow: hidden;
-  }
-  .loader-bar::after {
-    content: '';
-    position: absolute;
-    left: 0; top: 0;
-    height: 100%;
-    width: 30%;
-    background: linear-gradient(90deg, transparent, #4a9eff, transparent);
-    animation: loader-slide 1.5s ease-in-out infinite;
-  }
-  @keyframes loader-slide {
-    0% { left: -30%; }
-    100% { left: 100%; }
-  }
-  
-  /* Cinematic Overlay */
-  #cinematic-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    pointer-events: none;
-  }
-  .vignette {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.55) 85%, rgba(0,0,0,0.85) 100%);
-  }
-  .letterbox-top, .letterbox-bottom {
-    position: absolute;
-    left: 0; right: 0;
-    height: 6vh;
-    background: #000;
-    transition: height 1.5s cubic-bezier(0.77, 0, 0.175, 1);
-  }
-  .letterbox-top { top: 0; }
-  .letterbox-bottom { bottom: 0; }
-  body.sequence-ended .letterbox-top,
-  body.sequence-ended .letterbox-bottom { height: 0; }
-  
-  /* Phase Label */
-  #phase-label {
-    position: fixed;
-    bottom: 10vh;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 20;
-    text-align: center;
-    pointer-events: none;
-    transition: opacity 0.8s ease;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    padding: 14px 28px;
-    background: rgba(10,10,15,0.35);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 2px;
-  }
-  #phase-label .phase-number {
-    font-size: 10px;
-    letter-spacing: 6px;
-    color: #7ab8ff;
-    margin-bottom: 8px;
-    font-weight: 500;
-  }
-  #phase-label .phase-title {
-    font-size: 20px;
-    letter-spacing: 4px;
-    font-weight: 200;
-    text-transform: uppercase;
-    color: #fff;
-  }
-  
-  /* Progress Bar */
-  #progress-container {
-    position: fixed;
-    bottom: 3vh;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 300px;
-    z-index: 20;
-    transition: opacity 0.8s ease;
-  }
-  #progress-track {
-    width: 100%;
-    height: 1px;
-    background: rgba(255,255,255,0.15);
-    position: relative;
-  }
-  #progress-fill {
-    position: absolute;
-    left: 0; top: 0;
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #4a9eff, #ffcf8a);
-    box-shadow: 0 0 12px rgba(255,200,140,0.6);
-    transition: width 0.1s linear;
-  }
-  #progress-time {
-    text-align: center;
-    font-size: 10px;
-    letter-spacing: 3px;
-    color: rgba(255,255,255,0.5);
-    margin-top: 10px;
-    font-variant-numeric: tabular-nums;
-  }
-  
-  #replay-btn {
-    position: fixed;
-    top: 30px;
-    right: 30px;
-    z-index: 100;
-    background: rgba(10,10,15,0.4);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,0.15);
-    color: #fff;
-    padding: 10px 20px;
-    font-size: 10px;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    cursor: pointer;
-    opacity: 0;
-    transition: all 0.4s ease;
-    font-family: inherit;
-  }
-  #replay-btn.visible { opacity: 1; }
-  #replay-btn:hover {
-    background: rgba(255,255,255,0.1);
-    border-color: rgba(255,255,255,0.4);
-  }
-  
-  /* Homepage */
-  #homepage {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 1.5s ease;
-    overflow-y: auto;
-  }
-  #homepage.visible { opacity: 1; pointer-events: auto; }
-  
-  .nav {
-    position: fixed;
-    top: 0; left: 0; right: 0;
-    padding: 30px 50px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    z-index: 60;
-    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 100%);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-  }
-  .nav-logo { font-size: 14px; letter-spacing: 6px; font-weight: 300; }
-  .nav-logo span { color: #ffcf8a; }
-  .nav-menu { display: flex; gap: 40px; list-style: none; }
-  .nav-menu a {
-    color: #fff;
-    text-decoration: none;
-    font-size: 11px;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    opacity: 0.75;
-    transition: opacity 0.3s;
-    font-weight: 300;
-  }
-  .nav-menu a:hover { opacity: 1; }
-  
-  .hero {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 0 10%;
-    position: relative;
-  }
-  .hero-eyebrow {
-    font-size: 11px;
-    letter-spacing: 6px;
-    color: #ffcf8a;
-    margin-bottom: 20px;
-    font-weight: 400;
-  }
-  .hero-title {
-    font-size: clamp(48px, 8vw, 120px);
-    font-weight: 200;
-    letter-spacing: -2px;
-    line-height: 1;
-    margin-bottom: 30px;
-    background: linear-gradient(180deg, #fff 0%, #c8b89a 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  .hero-subtitle {
-    font-size: 16px;
-    font-weight: 300;
-    color: #c8b89a;
-    max-width: 500px;
-    line-height: 1.6;
-    margin-bottom: 40px;
-  }
-  .hero-cta {
-    display: inline-flex;
-    align-items: center;
-    gap: 15px;
-    padding: 15px 30px;
-    background: transparent;
-    border: 1px solid rgba(255,255,255,0.3);
-    color: #fff;
-    text-decoration: none;
-    font-size: 11px;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    transition: all 0.4s ease;
-    width: fit-content;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-  .hero-cta:hover { background: #fff; color: #0a0a0f; }
-  .hero-cta::after { content: '→'; transition: transform 0.3s; }
-  .hero-cta:hover::after { transform: translateX(5px); }
-  
-  .hero-stats {
-    position: absolute;
-    right: 10%;
-    bottom: 15vh;
-    display: flex;
-    gap: 50px;
-  }
-  .stat { text-align: right; }
-  .stat-value {
-    font-size: 36px;
-    font-weight: 200;
-    color: #fff;
-    line-height: 1;
-  }
-  .stat-label {
-    font-size: 10px;
-    letter-spacing: 3px;
-    color: #c8b89a;
-    margin-top: 8px;
-    text-transform: uppercase;
-  }
-  
-  .scroll-indicator {
-    position: absolute;
-    bottom: 40px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 10px;
-    letter-spacing: 4px;
-    color: rgba(255,255,255,0.5);
-    text-transform: uppercase;
-    animation: scroll-bounce 2s ease-in-out infinite;
-  }
-  @keyframes scroll-bounce {
-    0%, 100% { transform: translate(-50%, 0); opacity: 0.5; }
-    50% { transform: translate(-50%, 8px); opacity: 1; }
-  }
-  
-  #skip-btn {
-    position: fixed;
-    bottom: 30px;
-    right: 30px;
-    z-index: 30;
-    background: rgba(10,10,15,0.4);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,0.15);
-    color: rgba(255,255,255,0.75);
-    padding: 8px 16px;
-    font-size: 10px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.3s ease;
-  }
-  #skip-btn:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
-  body.sequence-ended #skip-btn { display: none; }
-  
-  #homepage.visible .hero-eyebrow,
-  #homepage.visible .hero-title,
-  #homepage.visible .hero-subtitle,
-  #homepage.visible .hero-cta,
-  #homepage.visible .hero-stats,
-  #homepage.visible .nav {
-    animation: fadeInUp 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    opacity: 0;
-  }
-  #homepage.visible .nav { animation-delay: 0.2s; }
-  #homepage.visible .hero-eyebrow { animation-delay: 0.4s; }
-  #homepage.visible .hero-title { animation-delay: 0.6s; }
-  #homepage.visible .hero-subtitle { animation-delay: 0.8s; }
-  #homepage.visible .hero-cta { animation-delay: 1.0s; }
-  #homepage.visible .hero-stats { animation-delay: 1.2s; }
-  @keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(30px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  
-  @media (max-width: 768px) {
-    .nav { padding: 20px; }
-    .nav-menu { display: none; }
-    .hero { padding: 0 6%; }
-    .hero-stats { right: 6%; gap: 25px; bottom: 18vh; }
-    .stat-value { font-size: 26px; }
-    #phase-label { padding: 10px 18px; }
-    #phase-label .phase-title { font-size: 14px; letter-spacing: 3px; }
-    #progress-container { width: 220px; }
-  }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artistichristy | Artist & Home Improvement Consultant</title>
+    <meta name="description" content="Artistichristy transforms homes, offices, and commercial spaces. Beyond painting: practical home improvement, interior styling, murals, and full space makeovers. Call/WhatsApp 07042592598.">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ivory: '#F7F2EA',
+                        charcoal: '#16130F',
+                        gold: '#B08D57',
+                        terracotta: '#C17C5B',
+                        sage: '#8A9A8A',
+                    },
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', 'serif'],
+                        sans: ['"Manrope"', 'sans-serif'],
+                    },
+                    letterSpacing: {
+                        'ultra-wide': '0.25em',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- GSAP & Lenis -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.29/bundled/lenis.min.js"></script>
+
+    <style>
+        /* Custom Styles for Cinematic Feel */
+        body {
+            background-color: #16130F;
+            color: #F7F2EA;
+            overflow-x: hidden;
+        }
+        
+        .film-grain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+            opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 39;
+            background: radial-gradient(circle, transparent 50%, rgba(22, 19, 15, 0.8) 100%);
+        }
+
+        .clip-reveal {
+            clip-path: circle(0% at 50% 50%);
+            transition: clip-path 0.1s linear;
+        }
+
+        /* Before/After Slider */
+        .ba-slider {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        .ba-image-before, .ba-image-after {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .ba-image-before {
+            z-index: 2;
+            clip-path: inset(0 50% 0 0);
+        }
+        .ba-handle {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 2px;
+            background: #B08D57;
+            z-index: 3;
+            cursor: ew-resize;
+        }
+        .ba-handle::after {
+            content: '↔';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: #B08D57;
+            color: #16130F;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        /* Reduced Motion Fallback */
+        @media (prefers-reduced-motion: reduce) {
+            .sticky-container {
+                position: relative !important;
+                height: auto !important;
+            }
+            .cinematic-layer {
+                opacity: 1 !important;
+                transform: none !important;
+                clip-path: none !important;
+            }
+            #cinematic-film {
+                height: auto !important;
+            }
+        }
+
+        .text-glow {
+            text-shadow: 0 0 20px rgba(176, 141, 87, 0.3);
+        }
+        
+        .nav-blur {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
 </head>
-<body>
+<body class="font-sans antialiased selection:bg-gold selection:text-charcoal">
 
-<div id="loader">
-  <div class="loader-logo">MERIDIAN</div>
-  <div class="loader-bar"></div>
-</div>
+    <!-- Film Grain & Vignette Overlays -->
+    <div class="film-grain"></div>
+    <div class="vignette"></div>
 
-<div id="canvas-container"></div>
-
-<div id="cinematic-overlay">
-  <div class="letterbox-top"></div>
-  <div class="letterbox-bottom"></div>
-  <div class="vignette"></div>
-</div>
-
-<div id="lens-glow"></div>
-<div id="grain"></div>
-
-<div id="phase-label">
-  <div class="phase-number">PHASE 01 / 05</div>
-  <div class="phase-title">THE BLUEPRINT</div>
-</div>
-
-<div id="progress-container">
-  <div id="progress-track">
-    <div id="progress-fill"></div>
-  </div>
-  <div id="progress-time">00:00 / 00:20</div>
-</div>
-
-<button id="skip-btn">Skip Intro</button>
-<button id="replay-btn">↻ Replay</button>
-
-<div id="homepage">
-  <nav class="nav">
-    <div class="nav-logo">MERIDIAN<span>.</span></div>
-    <ul class="nav-menu">
-      <li><a href="#">Vision</a></li>
-      <li><a href="#">Residences</a></li>
-      <li><a href="#">Amenities</a></li>
-      <li><a href="#">Location</a></li>
-      <li><a href="#">Contact</a></li>
-    </ul>
-  </nav>
-  
-  <section class="hero">
-    <div class="hero-eyebrow">A NEW LANDMARK · COMING 2028</div>
-    <h1 class="hero-title">Meridian<br>Tower</h1>
-    <p class="hero-subtitle">
-      Forty-two stories of architectural precision rising above the city skyline. 
-      Where visionary design meets timeless craftsmanship.
-    </p>
-    <a href="#" class="hero-cta">Explore the Vision</a>
-    
-    <div class="hero-stats">
-      <div class="stat">
-        <div class="stat-value">42</div>
-        <div class="stat-label">Stories</div>
-      </div>
-      <div class="stat">
-        <div class="stat-value">168</div>
-        <div class="stat-label">Residences</div>
-      </div>
-      <div class="stat">
-        <div class="stat-value">∞</div>
-        <div class="stat-label">Views</div>
-      </div>
+    <!-- Preloader -->
+    <div id="preloader" class="fixed inset-0 z-[100] bg-charcoal flex flex-col items-center justify-center transition-opacity duration-700">
+        <h1 class="font-serif text-3xl md:text-5xl text-ivory tracking-ultra-wide mb-8 opacity-0" id="loader-text">ARTISTICHRISTY</h1>
+        <div class="w-64 h-[1px] bg-charcoal relative overflow-hidden">
+            <div id="loader-bar" class="absolute top-0 left-0 h-full bg-gold w-0 transition-all duration-300"></div>
+        </div>
+        <p id="loader-percent" class="font-sans text-gold text-sm mt-4 tracking-widest">0%</p>
     </div>
-    
-    <div class="scroll-indicator">Scroll to Discover</div>
-  </section>
-</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-(function() {
-  'use strict';
-  
-  // ============================================================
-  // CONFIGURATION
-  // ============================================================
-  const CONFIG = {
-    duration: 20,
-    building: {
-      floors: 12,
-      floorHeight: 3.2,
-      baseWidth: 22,
-      baseDepth: 22,
-      taperFactor: 0.93
-    }
-  };
-  
-  const PHASES = [
-    { name: 'THE BLUEPRINT', start: 0, end: 4, number: '01' },
-    { name: 'GROUND EMERGENCE', start: 4, end: 8, number: '02' },
-    { name: 'STRUCTURAL RISE', start: 8, end: 13, number: '03' },
-    { name: 'THE FINISH', start: 13, end: 17, number: '04' },
-    { name: 'THE REVEAL', start: 17, end: 20, number: '05' }
-  ];
-  
-  // ============================================================
-  // SCENE SETUP
-  // ============================================================
-  const container = document.getElementById('canvas-container');
-  const scene = new THREE.Scene();
-  
-  // Warm golden-hour fog matching horizon
-  const fogColor = new THREE.Color(0xd4a878);
-  scene.fog = new THREE.FogExp2(fogColor, 0.006);
-  
-  const camera = new THREE.PerspectiveCamera(
-    45, window.innerWidth / window.innerHeight, 0.1, 800
-  );
-  
-  const renderer = new THREE.WebGLRenderer({ 
-    antialias: true, 
-    alpha: false,
-    powerPreference: 'high-performance'
-  });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.physicallyCorrectLights = true;
-  renderer.setClearColor(0xd4a878, 1);
-  container.appendChild(renderer.domElement);
-  
-  // ============================================================
-  // PROCEDURAL TEXTURES
-  // ============================================================
-  function makeCanvas(w, h) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    return c;
-  }
-  
-  // Concrete texture with noise + panel joints
-  function createConcreteTexture(size, baseColor, darkColor) {
-    const c = makeCanvas(size, size);
-    const ctx = c.getContext('2d');
-    
-    // Base
-    ctx.fillStyle = baseColor;
-    ctx.fillRect(0, 0, size, size);
-    
-    // Noise grain
-    const imgData = ctx.getImageData(0, 0, size, size);
-    for (let i = 0; i < imgData.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 30;
-      imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
-      imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + n));
-      imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + n));
-    }
-    ctx.putImageData(imgData, 0, 0);
-    
-    // Subtle stains
-    for (let s = 0; s < 15; s++) {
-      const x = Math.random() * size;
-      const y = Math.random() * size;
-      const r = 20 + Math.random() * 60;
-      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, 'rgba(60,50,40,0.15)');
-      grad.addColorStop(1, 'rgba(60,50,40,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    
-    // Horizontal panel joints
-    ctx.strokeStyle = darkColor;
-    ctx.lineWidth = 1.5;
-    ctx.globalAlpha = 0.5;
-    for (let y = 0; y < size; y += size / 4) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(size, y);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  
-  // Roughness map for concrete
-  function createRoughnessMap(size) {
-    const c = makeCanvas(size, size);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#aaa';
-    ctx.fillRect(0, 0, size, size);
-    const imgData = ctx.getImageData(0, 0, size, size);
-    for (let i = 0; i < imgData.data.length; i += 4) {
-      const n = 150 + (Math.random() - 0.5) * 80;
-      imgData.data[i] = imgData.data[i+1] = imgData.data[i+2] = n;
-    }
-    ctx.putImageData(imgData, 0, 0);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    return tex;
-  }
-  
-  // Stone paver texture
-  function createPaverTexture() {
-    const c = makeCanvas(512, 512);
-    const ctx = c.getContext('2d');
-    
-    ctx.fillStyle = '#6a6258';
-    ctx.fillRect(0, 0, 512, 512);
-    
-    // Paver grid
-    const paverSize = 64;
-    for (let x = 0; x < 512; x += paverSize) {
-      for (let y = 0; y < 512; y += paverSize) {
-        // Slight color variation per paver
-        const v = Math.random() * 20 - 10;
-        const r = 106 + v, g = 98 + v, b = 88 + v;
-        ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.fillRect(x + 2, y + 2, paverSize - 4, paverSize - 4);
+    <!-- Fixed Navigation -->
+    <nav id="main-nav" class="fixed top-0 left-0 w-full z-50 px-6 py-6 flex justify-between items-center transition-all duration-500 nav-blur bg-charcoal/30 border-b border-white/5">
+        <a href="#" class="font-serif text-2xl text-ivory tracking-wide">Artistichristy</a>
+        <div class="hidden md:flex items-center gap-8 text-sm tracking-widest text-ivory/80">
+            <a href="#services" class="hover:text-gold transition-colors">SERVICES</a>
+            <a href="#transformations" class="hover:text-gold transition-colors">TRANSFORMATIONS</a>
+            <a href="#gallery" class="hover:text-gold transition-colors">GALLERY</a>
+            <a href="#about" class="hover:text-gold transition-colors">ABOUT</a>
+        </div>
+        <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20would%20like%20to%20book%20a%20consultation." target="_blank" class="hidden md:block px-6 py-2 border border-gold text-gold rounded-full text-sm tracking-wider hover:bg-gold hover:text-charcoal transition-all duration-300">
+            Book Consultation
+        </a>
+        <!-- Mobile Menu Button -->
+        <button class="md:hidden text-ivory" id="mobile-menu-btn">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+    </nav>
+
+    <!-- Mobile Menu Overlay -->
+    <div id="mobile-menu" class="fixed inset-0 z-40 bg-charcoal/95 nav-blur transform translate-x-full transition-transform duration-500 flex flex-col items-center justify-center gap-8 md:hidden">
+        <a href="#services" class="font-serif text-3xl text-ivory mobile-link">Services</a>
+        <a href="#transformations" class="font-serif text-3xl text-ivory mobile-link">Transformations</a>
+        <a href="#gallery" class="font-serif text-3xl text-ivory mobile-link">Gallery</a>
+        <a href="#about" class="font-serif text-3xl text-ivory mobile-link">About</a>
+        <a href="https://wa.me/2347042592598" class="px-8 py-3 border border-gold text-gold rounded-full mt-4 mobile-link">Book Now</a>
+    </div>
+
+    <!-- CINEMATIC FILM SECTION -->
+    <section id="cinematic-film" class="relative h-[1000vh]">
+        <div class="sticky-container sticky top-0 h-screen w-full overflow-hidden bg-charcoal">
+            
+            <!-- Image Layers (Ken Burns + Clip Path Reveals) -->
+            <!-- Scene 1: The Problem (Dull Room) -->
+            <div class="cinematic-layer absolute inset-0 z-10" id="layer-1">
+                <img src="https://images.unsplash.com/photo-1513694203232-7e0046a6e7d7?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover scale-100" style="filter: grayscale(80%) brightness(0.7);" alt="Dull empty room">
+            </div>
+            
+            <!-- Scene 2: Consultation (Highlighting issues) -->
+            <div class="cinematic-layer absolute inset-0 z-20 opacity-0" id="layer-2">
+                <img src="https://images.unsplash.com/photo-1581094794329-c8112a89af12?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover scale-100" style="filter: sepia(30%) brightness(0.8);" alt="Room needing repair">
+            </div>
+
+            <!-- Scene 3: Transformation (Mid-process) -->
+            <div class="cinematic-layer absolute inset-0 z-30 opacity-0 clip-reveal" id="layer-3">
+                <img src="https://images.unsplash.com/photo-1562259949-e8e7689d7828?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover scale-100" alt="Painting and transformation in progress">
+            </div>
+
+            <!-- Scene 4: The Art (Mural/Canvas) -->
+            <div class="cinematic-layer absolute inset-0 z-40 opacity-0" id="layer-4">
+                <img src="https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover scale-100" alt="Artist painting mural">
+            </div>
+
+            <!-- Scene 5 & 6: The Reveal & Tour (Finished Luxury Space) -->
+            <div class="cinematic-layer absolute inset-0 z-50 opacity-0" id="layer-5">
+                <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover scale-100" alt="Beautiful finished luxury living room">
+            </div>
+
+            <!-- Scene 7: Finale Hero -->
+            <div class="cinematic-layer absolute inset-0 z-50 opacity-0" id="layer-7">
+                <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover scale-100" style="filter: brightness(0.6);" alt="Golden hour finished home">
+            </div>
+
+            <!-- Text Overlays -->
+            <div class="absolute inset-0 z-[60] flex flex-col justify-center items-center text-center px-6 pointer-events-none">
+                
+                <!-- Scene 1 Text -->
+                <div class="scene-text absolute" id="text-1">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-4">01 / THE SPACE</p>
+                    <h2 class="font-serif text-4xl md:text-6xl lg:text-7xl text-ivory leading-tight">
+                        <span class="block overflow-hidden"><span class="inline-block translate-y-full word-reveal">Every space</span></span>
+                        <span class="block overflow-hidden"><span class="inline-block translate-y-full word-reveal">has a problem.</span></span>
+                    </h2>
+                </div>
+
+                <!-- Scene 2 Text -->
+                <div class="scene-text absolute opacity-0" id="text-2">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-4">02 / THE CONSULTATION</p>
+                    <h2 class="font-serif text-4xl md:text-6xl lg:text-7xl text-ivory leading-tight">
+                        <span class="block overflow-hidden"><span class="inline-block translate-y-full word-reveal">We see the</span></span>
+                        <span class="block overflow-hidden"><span class="inline-block translate-y-full word-reveal text-gold">solution.</span></span>
+                    </h2>
+                </div>
+
+                <!-- Scene 3 Text -->
+                <div class="scene-text absolute opacity-0" id="text-3">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-4">03 / THE TRANSFORMATION</p>
+                    <h2 class="font-serif text-5xl md:text-7xl lg:text-8xl text-ivory leading-none tracking-tight" id="transform-text">
+                        Repair.
+                    </h2>
+                </div>
+
+                <!-- Scene 4 Text -->
+                <div class="scene-text absolute opacity-0" id="text-4">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-4">04 / THE ART</p>
+                    <h2 class="font-serif text-4xl md:text-6xl lg:text-7xl text-ivory tracking-[0.2em] uppercase mb-2">Artistichristy</h2>
+                    <p class="font-sans text-ivory/80 text-sm md:text-base tracking-widest">ARTIST & HOME IMPROVEMENT CONSULTANT</p>
+                </div>
+
+                <!-- Scene 5 Text -->
+                <div class="scene-text absolute opacity-0" id="text-5">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-4">05 / THE REVEAL</p>
+                    <h2 class="font-serif text-4xl md:text-6xl lg:text-7xl text-ivory italic">Step inside your<br>new space.</h2>
+                </div>
+
+                <!-- Scene 6 Text (Services in Action) -->
+                <div class="scene-text absolute opacity-0 w-full max-w-4xl px-6" id="text-6">
+                    <div class="flex flex-col md:flex-row justify-between items-end border-b border-gold/30 pb-6 mb-6">
+                        <div>
+                            <p class="font-sans text-gold text-xs tracking-[0.3em] mb-2" id="service-number">01 / PAINTING & WALL FINISHES</p>
+                            <h3 class="font-serif text-3xl md:text-5xl text-ivory mb-4" id="service-title">Painting that changes how a room feels.</h3>
+                            <p class="font-sans text-ivory/70 text-sm md:text-base max-w-md" id="service-desc">Premium interior/exterior painting, feature walls, and bespoke texture finishes.</p>
+                        </div>
+                        <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20am%20interested%20in%20Painting%20%26%20Wall%20Finishes." target="_blank" class="mt-6 md:mt-0 px-6 py-3 border border-gold text-gold rounded-full text-sm tracking-wider hover:bg-gold hover:text-charcoal transition-all duration-300 pointer-events-auto">
+                            BOOK THIS SERVICE
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Scene 7 Text (Finale) -->
+                <div class="scene-text absolute opacity-0" id="text-7">
+                    <h2 class="font-serif text-4xl md:text-6xl lg:text-7xl text-ivory leading-tight mb-8 text-glow">
+                        We don't just paint walls.<br>
+                        <span class="text-gold italic">We transform spaces.</span>
+                    </h2>
+                    <div class="flex flex-col md:flex-row gap-4 justify-center pointer-events-auto">
+                        <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20need%20help%20transforming%20my%20space." target="_blank" class="px-8 py-4 bg-gold text-charcoal font-sans font-semibold tracking-wider rounded-full hover:bg-ivory transition-all duration-300">
+                            CHAT ON WHATSAPP
+                        </a>
+                        <a href="tel:+2347042592598" class="px-8 py-4 border border-ivory/30 text-ivory font-sans tracking-wider rounded-full hover:bg-ivory/10 transition-all duration-300">
+                            CALL 07042592598
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fixed Film UI -->
+            <div class="absolute bottom-0 left-0 w-full z-[70] px-6 pb-8 md:pb-12 flex justify-between items-end pointer-events-none">
+                <div class="hidden md:block">
+                    <p class="font-sans text-ivory/50 text-xs tracking-[0.2em]" id="chapter-caption">01 / THE SPACE</p>
+                </div>
+                <div class="flex flex-col items-end gap-2">
+                    <div class="flex items-center gap-3">
+                        <span class="font-sans text-ivory/70 text-xs tracking-[0.2em]">SCROLL</span>
+                        <div class="w-[1px] h-12 bg-gold animate-pulse"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Bottom Progress Bar -->
+            <div class="absolute bottom-0 left-0 w-full h-[2px] bg-charcoal z-[80]">
+                <div id="film-progress" class="h-full bg-gold w-0"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- POST-FILM SECTIONS -->
+    <main class="relative bg-ivory text-charcoal z-[50]">
         
-        // Noise
-        for (let i = 0; i < 30; i++) {
-          const nx = x + 2 + Math.random() * (paverSize - 4);
-          const ny = y + 2 + Math.random() * (paverSize - 4);
-          ctx.fillStyle = `rgba(${Math.random() > 0.5 ? 200 : 40},${Math.random() > 0.5 ? 180 : 30},${Math.random() > 0.5 ? 160 : 20},0.15)`;
-          ctx.fillRect(nx, ny, 2, 2);
-        }
-      }
-    }
-    
-    // Joints (dark)
-    ctx.strokeStyle = '#2a2620';
-    ctx.lineWidth = 2;
-    for (let x = 0; x <= 512; x += paverSize) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, 512);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= 512; y += paverSize) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(512, y);
-      ctx.stroke();
-    }
-    
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(8, 8);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  
-  // Wood grain
-  function createWoodTexture() {
-    const c = makeCanvas(512, 256);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#3a2818';
-    ctx.fillRect(0, 0, 512, 256);
-    
-    // Grain lines
-    for (let i = 0; i < 60; i++) {
-      const y = Math.random() * 256;
-      const w = 1 + Math.random() * 2;
-      ctx.strokeStyle = `rgba(${30 + Math.random()*30},${18 + Math.random()*20},${8 + Math.random()*10},${0.3 + Math.random()*0.4})`;
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x < 512; x += 20) {
-        ctx.lineTo(x, y + Math.sin(x * 0.05) * 3 + (Math.random() - 0.5) * 2);
-      }
-      ctx.stroke();
-    }
-    
-    // Noise
-    const imgData = ctx.getImageData(0, 0, 512, 256);
-    for (let i = 0; i < imgData.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 20;
-      imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
-      imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + n));
-      imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + n));
-    }
-    ctx.putImageData(imgData, 0, 0);
-    
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  
-  // Paper texture for blueprint
-  function createPaperTexture() {
-    const c = makeCanvas(512, 512);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#e8e0d0';
-    ctx.fillRect(0, 0, 512, 512);
-    
-    const imgData = ctx.getImageData(0, 0, 512, 512);
-    for (let i = 0; i < imgData.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 25;
-      imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
-      imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + n));
-      imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + n));
-    }
-    ctx.putImageData(imgData, 0, 0);
-    
-    // Subtle fibers
-    ctx.strokeStyle = 'rgba(180,170,150,0.3)';
-    ctx.lineWidth = 0.5;
-    for (let i = 0; i < 80; i++) {
-      ctx.beginPath();
-      const x = Math.random() * 512;
-      const y = Math.random() * 512;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30);
-      ctx.stroke();
-    }
-    
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  
-  // Earth / soil texture
-  function createEarthTexture() {
-    const c = makeCanvas(512, 512);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#3a2e22';
-    ctx.fillRect(0, 0, 512, 512);
-    
-    const imgData = ctx.getImageData(0, 0, 512, 512);
-    for (let i = 0; i < imgData.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 40;
-      imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
-      imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + n * 0.8));
-      imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + n * 0.6));
-    }
-    ctx.putImageData(imgData, 0, 0);
-    
-    // Pebbles
-    for (let i = 0; i < 100; i++) {
-      const x = Math.random() * 512;
-      const y = Math.random() * 512;
-      const r = 1 + Math.random() * 3;
-      ctx.fillStyle = `rgba(${80 + Math.random()*40},${60 + Math.random()*30},${40 + Math.random()*20},0.6)`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(12, 12);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  
-  // Grass texture
-  function createGrassTexture() {
-    const c = makeCanvas(256, 256);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#3a5a2a';
-    ctx.fillRect(0, 0, 256, 256);
-    
-    for (let i = 0; i < 800; i++) {
-      const x = Math.random() * 256;
-      const y = Math.random() * 256;
-      const h = 2 + Math.random() * 4;
-      const hue = 80 + Math.random() * 40;
-      ctx.strokeStyle = `hsl(${hue},40%,${20 + Math.random()*20}%)`;
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (Math.random() - 0.5) * 2, y - h);
-      ctx.stroke();
-    }
-    
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(4, 4);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  
-  // ============================================================
-  // MATERIALS
-  // ============================================================
-  const concreteTex = createConcreteTexture(512, '#c8bfb0', '#6a6258');
-  const concreteRough = createRoughnessMap(256);
-  const darkConcreteTex = createConcreteTexture(512, '#8a8278', '#3a3530');
-  const stoneTex = createConcreteTexture(512, '#4a443c', '#1a1815');
-  
-  const materials = {
-    concrete: new THREE.MeshStandardMaterial({
-      map: concreteTex,
-      roughnessMap: concreteRough,
-      roughness: 0.9,
-      metalness: 0.02,
-      color: 0xe8dfd0
-    }),
-    concreteDark: new THREE.MeshStandardMaterial({
-      map: darkConcreteTex,
-      roughness: 0.95,
-      metalness: 0.02,
-      color: 0x9a9288
-    }),
-    glass: new THREE.MeshPhysicalMaterial({
-      color: 0x2a3a4a,
-      metalness: 0.6,
-      roughness: 0.08,
-      transparent: true,
-      opacity: 0.85,
-      reflectivity: 1.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.4
-    }),
-    glassLit: new THREE.MeshPhysicalMaterial({
-      color: 0x3a4a5a,
-      metalness: 0.5,
-      roughness: 0.1,
-      transparent: true,
-      opacity: 0.9,
-      emissive: 0xffcc88,
-      emissiveIntensity: 0.4,
-      envMapIntensity: 1.2
-    }),
-    glassDark: new THREE.MeshPhysicalMaterial({
-      color: 0x1a2530,
-      metalness: 0.7,
-      roughness: 0.05,
-      transparent: true,
-      opacity: 0.9,
-      reflectivity: 1.0,
-      envMapIntensity: 1.5
-    }),
-    steel: new THREE.MeshStandardMaterial({
-      color: 0x2a2a2e,
-      roughness: 0.35,
-      metalness: 0.95
-    }),
-    steelBright: new THREE.MeshStandardMaterial({
-      color: 0x8a8a8e,
-      roughness: 0.25,
-      metalness: 0.95
-    }),
-    wood: new THREE.MeshStandardMaterial({
-      map: createWoodTexture(),
-      roughness: 0.7,
-      metalness: 0.0,
-      color: 0x5a3a20
-    }),
-    paper: new THREE.MeshStandardMaterial({
-      map: createPaperTexture(),
-      roughness: 0.95,
-      metalness: 0.0
-    }),
-    earth: new THREE.MeshStandardMaterial({
-      map: createEarthTexture(),
-      roughness: 0.98,
-      metalness: 0.0,
-      color: 0x6a5a48
-    }),
-    plaza: new THREE.MeshStandardMaterial({
-      map: createPaverTexture(),
-      roughness: 0.75,
-      metalness: 0.05,
-      color: 0xb8ae9c
-    }),
-    grass: new THREE.MeshStandardMaterial({
-      map: createGrassTexture(),
-      roughness: 0.95,
-      metalness: 0.0,
-      color: 0x5a7a3a
-    }),
-    treeTrunk: new THREE.MeshStandardMaterial({
-      color: 0x3a2818,
-      roughness: 0.95,
-      metalness: 0.0
-    }),
-    treeLeaves: new THREE.MeshStandardMaterial({
-      color: 0x3a5a2a,
-      roughness: 0.85,
-      metalness: 0.0
-    }),
-    treeLeavesDark: new THREE.MeshStandardMaterial({
-      color: 0x2a4a1a,
-      roughness: 0.9,
-      metalness: 0.0
-    }),
-    hedge: new THREE.MeshStandardMaterial({
-      color: 0x2a4a22,
-      roughness: 0.95,
-      metalness: 0.0
-    }),
-    water: new THREE.MeshPhysicalMaterial({
-      color: 0x1a3a5a,
-      metalness: 0.3,
-      roughness: 0.05,
-      transparent: true,
-      opacity: 0.85,
-      reflectivity: 1.0,
-      clearcoat: 1.0,
-      envMapIntensity: 2.0
-    }),
-    lampPost: new THREE.MeshStandardMaterial({
-      color: 0x1a1a1e,
-      roughness: 0.4,
-      metalness: 0.8
-    }),
-    lampGlow: new THREE.MeshBasicMaterial({
-      color: 0xffd8a0
-    }),
-    bench: new THREE.MeshStandardMaterial({
-      color: 0x4a3020,
-      roughness: 0.7,
-      metalness: 0.1
-    }),
-    car: new THREE.MeshStandardMaterial({
-      color: 0x1a1a22,
-      roughness: 0.3,
-      metalness: 0.7
-    }),
-    carWindow: new THREE.MeshPhysicalMaterial({
-      color: 0x0a0a15,
-      metalness: 0.8,
-      roughness: 0.1,
-      transparent: true,
-      opacity: 0.8
-    }),
-    human: new THREE.MeshStandardMaterial({
-      color: 0x2a2a30,
-      roughness: 0.8,
-      metalness: 0.0
-    }),
-    skyline: new THREE.MeshBasicMaterial({
-      color: 0x6a5a4a,
-      transparent: true,
-      opacity: 0.5,
-      fog: true
-    }),
-    contactShadow: new THREE.MeshBasicMaterial({
-      color: 0x000000,
-      transparent: true,
-      opacity: 0.4,
-      depthWrite: false
-    }),
-    blueprintGlow: new THREE.MeshBasicMaterial({
-      color: 0x4a9eff,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending
-    })
-  };
-  
-  // ============================================================
-  // LIGHTING - GOLDEN HOUR
-  // ============================================================
-  // Warm ambient
-  const ambientLight = new THREE.HemisphereLight(0xffd9a8, 0x4a3a2a, 0.5);
-  scene.add(ambientLight);
-  
-  // Main sun - warm, low angle
-  const sunLight = new THREE.DirectionalLight(0xffc890, 3.5);
-  sunLight.position.set(80, 45, 60);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.left = -90;
-  sunLight.shadow.camera.right = 90;
-  sunLight.shadow.camera.top = 90;
-  sunLight.shadow.camera.bottom = -90;
-  sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 250;
-  sunLight.shadow.bias = -0.0003;
-  sunLight.shadow.normalBias = 0.02;
-  sunLight.shadow.radius = 4;
-  scene.add(sunLight);
-  scene.add(sunLight.target);
-  
-  // Blue sky fill from opposite side
-  const fillLight = new THREE.DirectionalLight(0x6a8ac8, 0.8);
-  fillLight.position.set(-60, 40, -40);
-  scene.add(fillLight);
-  
-  // Warm rim from behind
-  const rimLight = new THREE.DirectionalLight(0xffa060, 1.2);
-  rimLight.position.set(-50, 30, 80);
-  scene.add(rimLight);
-  
-  // Blueprint spotlight (phase 1)
-  const studioSpot = new THREE.SpotLight(0xffe8c0, 0, 15, Math.PI / 5, 0.5, 1.5);
-  studioSpot.position.set(2, 6, 2);
-  studioSpot.target.position.set(0, 0, 0);
-  studioSpot.castShadow = true;
-  studioSpot.shadow.mapSize.set(1024, 1024);
-  scene.add(studioSpot);
-  scene.add(studioSpot.target);
-  
-  // Blueprint glow
-  const blueprintLight = new THREE.PointLight(0x4a9eff, 0, 20);
-  blueprintLight.position.set(0, 2, 0);
-  scene.add(blueprintLight);
-  
-  // ============================================================
-  // SKY DOME - REALISTIC GOLDEN HOUR
-  // ============================================================
-  const skyGeom = new THREE.SphereGeometry(400, 48, 24);
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: {
-      sunDir: { value: new THREE.Vector3(0.7, 0.35, 0.55).normalize() },
-      topColor: { value: new THREE.Color(0x4a6a9a) },
-      midColor: { value: new THREE.Color(0xd4a878) },
-      bottomColor: { value: new THREE.Color(0xe8b888) },
-      sunColor: { value: new THREE.Color(0xffe0b0) }
-    },
-    vertexShader: `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 sunDir;
-      uniform vec3 topColor;
-      uniform vec3 midColor;
-      uniform vec3 bottomColor;
-      uniform vec3 sunColor;
-      varying vec3 vWorldPos;
-      
-      // Simple hash noise
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        float a = hash(i);
-        float b = hash(i + vec2(1.0, 0.0));
-        float c = hash(i + vec2(0.0, 1.0));
-        float d = hash(i + vec2(1.0, 1.0));
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
-      }
-      
-      void main() {
-        vec3 dir = normalize(vWorldPos);
-        float h = dir.y;
-        
-        // Vertical gradient: top -> mid -> horizon
-        vec3 col;
-        if (h > 0.0) {
-          float t = pow(h, 0.6);
-          col = mix(midColor, topColor, t);
-        } else {
-          col = bottomColor;
-        }
-        
-        // Horizon haze band
-        float hazeBand = exp(-abs(h) * 6.0);
-        col = mix(col, bottomColor * 1.1, hazeBand * 0.6);
-        
-        // Sun disc + glow
-        float sd = max(dot(dir, sunDir), 0.0);
-        float sunDisc = smoothstep(0.9985, 0.9995, sd);
-        float sunGlow = pow(sd, 12.0) * 0.8;
-        float sunHalo = pow(sd, 3.0) * 0.3;
-        
-        col += sunColor * sunDisc * 3.0;
-        col += sunColor * sunGlow;
-        col += sunColor * sunHalo * hazeBand;
-        
-        // Subtle clouds
-        if (h > 0.05) {
-          vec2 uv = dir.xz / (h + 0.1) * 2.0;
-          float n = noise(uv * 1.5) * 0.5 + noise(uv * 3.0) * 0.3 + noise(uv * 6.0) * 0.2;
-          float cloud = smoothstep(0.45, 0.75, n);
-          vec3 cloudCol = mix(vec3(1.0, 0.85, 0.7), vec3(1.0, 0.95, 0.85), h);
-          col = mix(col, cloudCol, cloud * 0.35 * (1.0 - h * 0.5));
-        }
-        
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
-  });
-  const sky = new THREE.Mesh(skyGeom, skyMat);
-  scene.add(sky);
-  
-  // Create env map for reflections (simple cube from sky)
-  const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(256, {
-    format: THREE.RGBFormat,
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter
-  });
-  const cubeCamera = new THREE.CubeCamera(0.1, 500, cubeRenderTarget);
-  cubeCamera.position.set(0, 20, 0);
-  scene.add(cubeCamera);
-  
-  // ============================================================
-  // BUILDING CONSTRUCTION
-  // ============================================================
-  const buildingGroup = new THREE.Group();
-  scene.add(buildingGroup);
-  
-  const B = CONFIG.building;
-  const totalHeight = B.floors * B.floorHeight;
-  
-  // --- LAYER 1: Blueprint ---
-  const blueprintGroup = new THREE.Group();
-  buildingGroup.add(blueprintGroup);
-  
-  function createBlueprintWireframe() {
-    const group = new THREE.Group();
-    const lineMat = new THREE.LineBasicMaterial({
-      color: 0x4a9eff,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending
-    });
-    
-    for (let floor = 0; floor <= B.floors; floor++) {
-      const y = floor * B.floorHeight;
-      const taper = Math.pow(B.taperFactor, floor);
-      const w = B.baseWidth * taper;
-      const d = B.baseDepth * taper;
-      
-      const points = [
-        new THREE.Vector3(-w/2, y, -d/2),
-        new THREE.Vector3(w/2, y, -d/2),
-        new THREE.Vector3(w/2, y, d/2),
-        new THREE.Vector3(-w/2, y, d/2),
-        new THREE.Vector3(-w/2, y, -d/2)
-      ];
-      const geometry = new THREE.BufferGeometry().setFromPoints(points);
-      group.add(new THREE.Line(geometry, lineMat));
-      
-      if (floor < B.floors) {
-        const nextTaper = Math.pow(B.taperFactor, floor + 1);
-        const nextW = B.baseWidth * nextTaper;
-        const nextD = B.baseDepth * nextTaper;
-        const nextY = (floor + 1) * B.floorHeight;
-        
-        const corners = [
-          { x: -w/2, z: -d/2, nx: -nextW/2, nz: -nextD/2 },
-          { x: w/2, z: -d/2, nx: nextW/2, nz: -nextD/2 },
-          { x: w/2, z: d/2, nx: nextW/2, nz: nextD/2 },
-          { x: -w/2, z: d/2, nx: -nextW/2, nz: nextD/2 }
-        ];
-        
-        corners.forEach(c => {
-          const vPoints = [
-            new THREE.Vector3(c.x, y, c.z),
-            new THREE.Vector3(c.nx, nextY, c.nz)
-          ];
-          group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(vPoints), lineMat));
+        <!-- Manifesto -->
+        <section class="py-24 md:py-40 px-6 md:px-12 max-w-6xl mx-auto text-center">
+            <h2 class="font-serif text-4xl md:text-6xl lg:text-7xl leading-tight mb-8 manifesto-text">
+                Your space should work beautifully, and look like art.
+            </h2>
+            <p class="font-sans text-charcoal/70 text-lg md:text-xl max-w-2xl mx-auto leading-relaxed">
+                Artistichristy goes beyond the brush. We are your strategic partner in home improvement, blending artistic vision with practical solutions to elevate the functionality, appearance, and overall value of your space.
+            </p>
+        </section>
+
+        <!-- Services -->
+        <section id="services" class="py-20 px-6 md:px-12 max-w-7xl mx-auto">
+            <div class="mb-16">
+                <p class="font-sans text-gold text-xs tracking-[0.3em] mb-2">WHAT WE DO</p>
+                <h3 class="font-serif text-4xl md:text-5xl text-charcoal">Comprehensive Space Transformation</h3>
+            </div>
+            
+            <div class="space-y-1">
+                <!-- Service 1 -->
+                <div class="group border-t border-charcoal/10 py-8 md:py-12 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-charcoal/5 transition-colors duration-500 px-4 -mx-4 rounded-lg cursor-pointer">
+                    <div class="flex-1">
+                        <p class="font-sans text-gold text-xs tracking-[0.2em] mb-2">01</p>
+                        <h4 class="font-serif text-3xl md:text-4xl text-charcoal mb-3 group-hover:translate-x-2 transition-transform duration-500">Painting & Wall Finishes</h4>
+                        <p class="font-sans text-charcoal/60 max-w-lg">Premium interior/exterior painting, feature walls, POP installations, and bespoke texture finishes that change how a room feels.</p>
+                    </div>
+                    <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20am%20interested%20in%20Painting%20%26%20Wall%20Finishes." target="_blank" class="px-6 py-3 border border-charcoal/20 text-charcoal rounded-full text-sm tracking-wider group-hover:bg-charcoal group-hover:text-ivory transition-all duration-300 whitespace-nowrap">
+                        Enquire on WhatsApp
+                    </a>
+                </div>
+
+                <!-- Service 2 -->
+                <div class="group border-t border-charcoal/10 py-8 md:py-12 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-charcoal/5 transition-colors duration-500 px-4 -mx-4 rounded-lg cursor-pointer">
+                    <div class="flex-1">
+                        <p class="font-sans text-gold text-xs tracking-[0.2em] mb-2">02</p>
+                        <h4 class="font-serif text-3xl md:text-4xl text-charcoal mb-3 group-hover:translate-x-2 transition-transform duration-500">Repairs & Home Improvement</h4>
+                        <p class="font-sans text-charcoal/60 max-w-lg">Practical fixes with beautiful results. Tiling, flooring, lighting installation, and structural fittings done neatly.</p>
+                    </div>
+                    <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20am%20interested%20in%20Repairs%20%26%20Home%20Improvement." target="_blank" class="px-6 py-3 border border-charcoal/20 text-charcoal rounded-full text-sm tracking-wider group-hover:bg-charcoal group-hover:text-ivory transition-all duration-300 whitespace-nowrap">
+                        Enquire on WhatsApp
+                    </a>
+                </div>
+
+                <!-- Service 3 -->
+                <div class="group border-t border-charcoal/10 py-8 md:py-12 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-charcoal/5 transition-colors duration-500 px-4 -mx-4 rounded-lg cursor-pointer">
+                    <div class="flex-1">
+                        <p class="font-sans text-gold text-xs tracking-[0.2em] mb-2">03</p>
+                        <h4 class="font-serif text-3xl md:text-4xl text-charcoal mb-3 group-hover:translate-x-2 transition-transform duration-500">Interior Styling & Colour Consultation</h4>
+                        <p class="font-sans text-charcoal/60 max-w-lg">A living room, styled to live in. Furniture arrangement, curtain selection, decor curation, and expert colour psychology.</p>
+                    </div>
+                    <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20am%20interested%20in%20Interior%20Styling." target="_blank" class="px-6 py-3 border border-charcoal/20 text-charcoal rounded-full text-sm tracking-wider group-hover:bg-charcoal group-hover:text-ivory transition-all duration-300 whitespace-nowrap">
+                        Enquire on WhatsApp
+                    </a>
+                </div>
+
+                <!-- Service 4 -->
+                <div class="group border-t border-charcoal/10 py-8 md:py-12 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-charcoal/5 transition-colors duration-500 px-4 -mx-4 rounded-lg cursor-pointer">
+                    <div class="flex-1">
+                        <p class="font-sans text-gold text-xs tracking-[0.2em] mb-2">04</p>
+                        <h4 class="font-serif text-3xl md:text-4xl text-charcoal mb-3 group-hover:translate-x-2 transition-transform duration-500">Office & Commercial Spaces</h4>
+                        <p class="font-sans text-charcoal/60 max-w-lg">An office your clients will remember. Reception design, workspace optimization, branding walls, and commercial lighting.</p>
+                    </div>
+                    <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20am%20interested%20in%20Office%20Transformation." target="_blank" class="px-6 py-3 border border-charcoal/20 text-charcoal rounded-full text-sm tracking-wider group-hover:bg-charcoal group-hover:text-ivory transition-all duration-300 whitespace-nowrap">
+                        Enquire on WhatsApp
+                    </a>
+                </div>
+
+                <!-- Service 5 -->
+                <div class="group border-t border-charcoal/10 py-8 md:py-12 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-charcoal/5 transition-colors duration-500 px-4 -mx-4 rounded-lg cursor-pointer">
+                    <div class="flex-1">
+                        <p class="font-sans text-gold text-xs tracking-[0.2em] mb-2">05</p>
+                        <h4 class="font-serif text-3xl md:text-4xl text-charcoal mb-3 group-hover:translate-x-2 transition-transform duration-500">Art, Murals & Custom Paintings</h4>
+                        <p class="font-sans text-charcoal/60 max-w-lg">Original art, made for your wall. Bespoke canvas paintings, large-scale murals, and custom commissions tailored to your space.</p>
+                    </div>
+                    <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20am%20interested%20in%20Art%20and%20Murals." target="_blank" class="px-6 py-3 border border-charcoal/20 text-charcoal rounded-full text-sm tracking-wider group-hover:bg-charcoal group-hover:text-ivory transition-all duration-300 whitespace-nowrap">
+                        Enquire on WhatsApp
+                    </a>
+                </div>
+
+                <!-- Service 6 -->
+                <div class="group border-t border-b border-charcoal/10 py-8 md:py-12 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:bg-charcoal/5 transition-colors duration-500 px-4 -mx-4 rounded-lg cursor-pointer">
+                    <div class="flex-1">
+                        <p class="font-sans text-gold text-xs tracking-[0.2em] mb-2">06</p>
+                        <h4 class="font-serif text-3xl md:text-4xl text-charcoal mb-3 group-hover:translate-x-2 transition-transform duration-500">Full Space Makeover</h4>
+                        <p class="font-sans text-charcoal/60 max-w-lg">From problem space to proud space. Complete end-to-end home or office renovation consultation, management, and finishing.</p>
+                    </div>
+                    <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20am%20interested%20in%20a%20Full%20Space%20Makeover." target="_blank" class="px-6 py-3 border border-charcoal/20 text-charcoal rounded-full text-sm tracking-wider group-hover:bg-charcoal group-hover:text-ivory transition-all duration-300 whitespace-nowrap">
+                        Enquire on WhatsApp
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Before / After Transformations -->
+        <section id="transformations" class="py-20 bg-charcoal text-ivory px-6 md:px-12">
+            <div class="max-w-7xl mx-auto">
+                <div class="mb-16 text-center">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-2">THE PROOF</p>
+                    <h3 class="font-serif text-4xl md:text-5xl">Drag to Reveal the Transformation</h3>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-8">
+                    <!-- Slider 1 -->
+                    <div class="relative aspect-[4/5] rounded-lg overflow-hidden cursor-ew-resize ba-container" data-slider="1">
+                        <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=80&w=1000&auto=format&fit=crop" class="ba-image-after" alt="After Living Room">
+                        <img src="https://images.unsplash.com/photo-1513694203232-7e0046a6e7d7?q=80&w=1000&auto=format&fit=crop" class="ba-image-before" style="filter: grayscale(60%) brightness(0.8);" alt="Before Living Room">
+                        <div class="ba-handle"></div>
+                        <div class="absolute top-4 left-4 bg-charcoal/70 px-3 py-1 text-xs tracking-widest rounded-full backdrop-blur-sm">BEFORE</div>
+                        <div class="absolute top-4 right-4 bg-gold/90 text-charcoal px-3 py-1 text-xs tracking-widest rounded-full font-semibold">AFTER</div>
+                        <div class="absolute bottom-4 left-4 font-serif text-xl">Living Room Revival</div>
+                    </div>
+
+                    <!-- Slider 2 -->
+                    <div class="relative aspect-[4/5] rounded-lg overflow-hidden cursor-ew-resize ba-container" data-slider="2">
+                        <img src="https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=1000&auto=format&fit=crop" class="ba-image-after" alt="After Office">
+                        <img src="https://images.unsplash.com/photo-1497366811353-6870744d04b2?q=80&w=1000&auto=format&fit=crop" class="ba-image-before" style="filter: grayscale(60%) brightness(0.8);" alt="Before Office">
+                        <div class="ba-handle"></div>
+                        <div class="absolute top-4 left-4 bg-charcoal/70 px-3 py-1 text-xs tracking-widest rounded-full backdrop-blur-sm">BEFORE</div>
+                        <div class="absolute top-4 right-4 bg-gold/90 text-charcoal px-3 py-1 text-xs tracking-widest rounded-full font-semibold">AFTER</div>
+                        <div class="absolute bottom-4 left-4 font-serif text-xl">Office Transformation</div>
+                    </div>
+
+                    <!-- Slider 3 -->
+                    <div class="relative aspect-[4/5] rounded-lg overflow-hidden cursor-ew-resize ba-container" data-slider="3">
+                        <img src="https://images.unsplash.com/photo-1616594039964-40891a909d99?q=80&w=1000&auto=format&fit=crop" class="ba-image-after" alt="After Bedroom">
+                        <img src="https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?q=80&w=1000&auto=format&fit=crop" class="ba-image-before" style="filter: grayscale(60%) brightness(0.8);" alt="Before Bedroom">
+                        <div class="ba-handle"></div>
+                        <div class="absolute top-4 left-4 bg-charcoal/70 px-3 py-1 text-xs tracking-widest rounded-full backdrop-blur-sm">BEFORE</div>
+                        <div class="absolute top-4 right-4 bg-gold/90 text-charcoal px-3 py-1 text-xs tracking-widest rounded-full font-semibold">AFTER</div>
+                        <div class="absolute bottom-4 left-4 font-serif text-xl">Bedroom Sanctuary</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gallery -->
+        <section id="gallery" class="py-24 px-6 md:px-12 max-w-7xl mx-auto">
+            <div class="mb-16 flex justify-between items-end">
+                <div>
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-2">PORTFOLIO</p>
+                    <h3 class="font-serif text-4xl md:text-5xl text-charcoal">Curated Spaces</h3>
+                </div>
+                <a href="https://wa.me/2347042592598" class="hidden md:block text-charcoal border-b border-charcoal pb-1 hover:text-gold hover:border-gold transition-colors">View Full Portfolio</a>
+            </div>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 auto-rows-[200px]">
+                <div class="col-span-2 row-span-2 overflow-hidden rounded-lg group">
+                    <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="Gallery 1">
+                </div>
+                <div class="col-span-1 row-span-1 overflow-hidden rounded-lg group">
+                    <img src="https://images.unsplash.com/photo-1562259949-e8e7689d7828?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="Gallery 2">
+                </div>
+                <div class="col-span-1 row-span-2 overflow-hidden rounded-lg group">
+                    <img src="https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="Gallery 3">
+                </div>
+                <div class="col-span-1 row-span-1 overflow-hidden rounded-lg group">
+                    <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="Gallery 4">
+                </div>
+                <div class="col-span-2 row-span-1 overflow-hidden rounded-lg group">
+                    <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="Gallery 5">
+                </div>
+            </div>
+        </section>
+
+        <!-- How It Works -->
+        <section class="py-24 bg-charcoal text-ivory px-6 md:px-12">
+            <div class="max-w-5xl mx-auto">
+                <div class="text-center mb-16">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-2">THE PROCESS</p>
+                    <h3 class="font-serif text-4xl md:text-5xl">Seamless from Start to Finish</h3>
+                </div>
+                
+                <div class="grid md:grid-cols-4 gap-8 relative">
+                    <!-- Connecting Line (Desktop) -->
+                    <div class="hidden md:block absolute top-8 left-0 w-full h-[1px] bg-gold/20"></div>
+                    
+                    <div class="relative text-center md:text-left">
+                        <div class="w-16 h-16 rounded-full bg-charcoal border border-gold flex items-center justify-center text-gold font-serif text-2xl mb-6 relative z-10 mx-auto md:mx-0">01</div>
+                        <h4 class="font-serif text-xl mb-3">Consultation</h4>
+                        <p class="font-sans text-ivory/60 text-sm leading-relaxed">We discuss your vision, challenges, and goals via call or WhatsApp.</p>
+                    </div>
+                    
+                    <div class="relative text-center md:text-left">
+                        <div class="w-16 h-16 rounded-full bg-charcoal border border-gold flex items-center justify-center text-gold font-serif text-2xl mb-6 relative z-10 mx-auto md:mx-0">02</div>
+                        <h4 class="font-serif text-xl mb-3">Inspection & Quote</h4>
+                        <p class="font-sans text-ivory/60 text-sm leading-relaxed">A detailed site visit to assess the space and provide a transparent, fixed quote.</p>
+                    </div>
+                    
+                    <div class="relative text-center md:text-left">
+                        <div class="w-16 h-16 rounded-full bg-charcoal border border-gold flex items-center justify-center text-gold font-serif text-2xl mb-6 relative z-10 mx-auto md:mx-0">03</div>
+                        <h4 class="font-serif text-xl mb-3">Transformation</h4>
+                        <p class="font-sans text-ivory/60 text-sm leading-relaxed">Our skilled team executes the work with neatness, respect for your space, and premium materials.</p>
+                    </div>
+                    
+                    <div class="relative text-center md:text-left">
+                        <div class="w-16 h-16 rounded-full bg-charcoal border border-gold flex items-center justify-center text-gold font-serif text-2xl mb-6 relative z-10 mx-auto md:mx-0">04</div>
+                        <h4 class="font-serif text-xl mb-3">Reveal & Handover</h4>
+                        <p class="font-sans text-ivory/60 text-sm leading-relaxed">The final walkthrough. We ensure every detail meets our high standard before handover.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- About -->
+        <section id="about" class="py-24 px-6 md:px-12 max-w-6xl mx-auto">
+            <div class="flex flex-col md:flex-row gap-12 items-center">
+                <div class="w-full md:w-1/2">
+                    <div class="relative aspect-[3/4] rounded-lg overflow-hidden">
+                        <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover" alt="Artistichristy Portrait">
+                        <div class="absolute inset-0 bg-gradient-to-t from-charcoal/50 to-transparent"></div>
+                        <div class="absolute bottom-6 left-6 text-ivory">
+                            <p class="font-serif text-3xl italic">Christy</p>
+                            <p class="font-sans text-xs tracking-[0.2em] text-gold">@Artistichristy</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="w-full md:w-1/2">
+                    <p class="font-sans text-gold text-xs tracking-[0.3em] mb-4">THE ARTIST & CONSULTANT</p>
+                    <h3 class="font-serif text-4xl md:text-5xl text-charcoal mb-6">Where Art Meets Home Improvement</h3>
+                    <p class="font-sans text-charcoal/70 leading-relaxed mb-6">
+                        I founded Artistichristy on a simple belief: your environment shapes your life. Too often, homeowners and businesses settle for dull, dysfunctional spaces because they think renovation is chaotic or purely decorative. 
+                    </p>
+                    <p class="font-sans text-charcoal/70 leading-relaxed mb-8">
+                        I bridge the gap. As both an artist and a home improvement consultant, I bring an eye for beauty and a mind for practical solutions. Whether it's fixing a persistent damp stain, curating the perfect colour palette, or painting a bespoke mural, my promise is neat finishing, value for money, and a space that truly works for you.
+                    </p>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-2 h-2 bg-gold rounded-full"></div>
+                            <span class="font-sans text-sm text-charcoal/80">Practical Solutions</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-2 h-2 bg-gold rounded-full"></div>
+                            <span class="font-sans text-sm text-charcoal/80">Neat Finishing</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-2 h-2 bg-gold rounded-full"></div>
+                            <span class="font-sans text-sm text-charcoal/80">Value for Money</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-2 h-2 bg-gold rounded-full"></div>
+                            <span class="font-sans text-sm text-charcoal/80">Homes & Offices</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Testimonials -->
+        <section class="py-24 bg-ivory border-t border-charcoal/5 px-6 md:px-12">
+            <div class="max-w-4xl mx-auto text-center">
+                <p class="font-sans text-gold text-xs tracking-[0.3em] mb-8">KIND WORDS</p>
+                <div class="relative overflow-hidden">
+                    <div class="testimonial-slide">
+                        <svg class="w-12 h-12 text-gold/30 mx-auto mb-6" fill="currentColor" viewBox="0 0 24 24"><path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/></svg>
+                        <p class="font-serif text-2xl md:text-4xl text-charcoal italic leading-relaxed mb-8">
+                            "Artistichristy didn't just paint our office; she completely reimagined how the space flows. The attention to detail and the custom mural she painted has become the first thing every client compliments."
+                        </p>
+                        <div>
+                            <p class="font-sans font-semibold text-charcoal">Sarah O.</p>
+                            <p class="font-sans text-sm text-charcoal/60">CEO, TechStart Hub</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Consultation CTA -->
+        <section class="py-32 px-6 md:px-12 bg-charcoal text-ivory text-center relative overflow-hidden">
+            <div class="absolute inset-0 opacity-20">
+                <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover" alt="Background">
+            </div>
+            <div class="relative z-10 max-w-3xl mx-auto">
+                <h3 class="font-serif text-4xl md:text-6xl mb-6">Not sure what your space needs?</h3>
+                <p class="font-sans text-ivory/70 text-lg mb-10">Start with a consultation. We'll discuss your challenges and map out a practical, beautiful path forward.</p>
+                <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20would%20like%20to%20start%20with%20a%20consultation." target="_blank" class="inline-block px-10 py-4 bg-gold text-charcoal font-sans font-semibold tracking-wider rounded-full hover:bg-ivory transition-all duration-300 text-lg">
+                    Start a Conversation
+                </a>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="bg-charcoal border-t border-white/10 pt-20 pb-10 px-6 md:px-12 text-ivory">
+            <div class="max-w-7xl mx-auto grid md:grid-cols-4 gap-12 mb-16">
+                <div class="md:col-span-2">
+                    <h4 class="font-serif text-3xl mb-6">Artistichristy</h4>
+                    <p class="font-sans text-ivory/60 max-w-sm mb-8">Transforming homes, offices, and commercial spaces across the region with artistic vision and practical home improvement solutions.</p>
+                    <div class="flex gap-4">
+                        <a href="https://wa.me/2347042592598" class="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-gold hover:border-gold hover:text-charcoal transition-all">
+                            <span class="sr-only">WhatsApp</span>
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2z"/></svg>
+                        </a>
+                        <a href="#" class="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-gold hover:border-gold hover:text-charcoal transition-all">
+                            <span class="sr-only">Instagram</span>
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                        </a>
+                    </div>
+                </div>
+                
+                <div>
+                    <h5 class="font-sans font-semibold text-sm tracking-widest mb-6 text-gold">CONTACT</h5>
+                    <ul class="space-y-4 font-sans text-ivory/70 text-sm">
+                        <li>
+                            <a href="tel:+2347042592598" class="hover:text-gold transition-colors">07042592598</a>
+                        </li>
+                        <li>
+                            <a href="https://wa.me/2347042592598" class="hover:text-gold transition-colors">WhatsApp Chat</a>
+                        </li>
+                        <li>@Artistichristy</li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h5 class="font-sans font-semibold text-sm tracking-widest mb-6 text-gold">SERVICE AREA</h5>
+                    <p class="font-sans text-ivory/70 text-sm leading-relaxed">
+                        Available for homes, offices, and commercial spaces. <br>
+                        <span class="text-ivory/40 text-xs mt-2 block">*Travel arrangements discussed during consultation</span>
+                    </p>
+                </div>
+            </div>
+            
+            <div class="max-w-7xl mx-auto pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4">
+                <p class="font-sans text-ivory/40 text-xs">&copy; 2026 Artistichristy. All rights reserved.</p>
+                <div class="flex gap-6 text-xs text-ivory/40 font-sans">
+                    <a href="#" class="hover:text-ivory transition-colors">Privacy Policy</a>
+                    <a href="#" class="hover:text-ivory transition-colors">Terms of Service</a>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Floating WhatsApp Button -->
+    <a href="https://wa.me/2347042592598?text=Hello%20Artistichristy%2C%20I%20need%20help%20transforming%20my%20space." target="_blank" class="fixed bottom-8 right-8 z-[90] w-14 h-14 bg-[#25D366] rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform duration-300 group" aria-label="Chat on WhatsApp">
+        <svg class="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2z"/></svg>
+        <span class="absolute right-full mr-3 bg-charcoal text-ivory text-xs px-3 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">Chat with us</span>
+    </a>
+
+    <script>
+        // Register GSAP Plugin
+        gsap.registerPlugin(ScrollTrigger);
+
+        // Initialize Lenis Smooth Scroll
+        const lenis = new Lenis({
+            duration: 1.2,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            smoothWheel: true,
         });
-      }
-    }
-    
-    return group;
-  }
-  
-  const wireframe = createBlueprintWireframe();
-  wireframe.scale.set(0.15, 0.15, 0.15);
-  wireframe.position.set(0, 0.5, 0);
-  blueprintGroup.add(wireframe);
-  
-  // --- Blueprint Table (architect studio) ---
-  const studioGroup = new THREE.Group();
-  buildingGroup.add(studioGroup);
-  
-  // Studio floor (dark)
-  const studioFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(30, 30),
-    new THREE.MeshStandardMaterial({
-      color: 0x1a1815,
-      roughness: 0.95,
-      metalness: 0.0
-    })
-  );
-  studioFloor.rotation.x = -Math.PI / 2;
-  studioFloor.position.y = -2;
-  studioFloor.receiveShadow = true;
-  studioGroup.add(studioFloor);
-  
-  // Studio walls
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: 0x2a2520,
-    roughness: 0.95,
-    metalness: 0.0
-  });
-  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), wallMat);
-  backWall.position.set(0, 5, -15);
-  studioGroup.add(backWall);
-  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), wallMat);
-  leftWall.position.set(-15, 5, 0);
-  leftWall.rotation.y = Math.PI / 2;
-  studioGroup.add(leftWall);
-  
-  // Table top
-  const tableTop = new THREE.Mesh(
-    new THREE.BoxGeometry(8, 0.25, 5),
-    materials.wood
-  );
-  tableTop.position.set(0, -0.125, 0);
-  tableTop.castShadow = true;
-  tableTop.receiveShadow = true;
-  studioGroup.add(tableTop);
-  
-  // Table legs
-  const legGeom = new THREE.BoxGeometry(0.25, 2, 0.25);
-  [[-3.7, -1.125, -2.2], [3.7, -1.125, -2.2], [-3.7, -1.125, 2.2], [3.7, -1.125, 2.2]].forEach(pos => {
-    const leg = new THREE.Mesh(legGeom, materials.wood);
-    leg.position.set(...pos);
-    leg.castShadow = true;
-    studioGroup.add(leg);
-  });
-  
-  // Blueprint paper
-  function createBlueprintTexture() {
-    const canvas = makeCanvas(1024, 640);
-    const ctx = canvas.getContext('2d');
-    
-    // Paper base
-    ctx.fillStyle = '#e8e0d0';
-    ctx.fillRect(0, 0, 1024, 640);
-    
-    // Paper texture noise
-    const imgData = ctx.getImageData(0, 0, 1024, 640);
-    for (let i = 0; i < imgData.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 15;
-      imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
-      imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + n));
-      imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + n));
-    }
-    ctx.putImageData(imgData, 0, 0);
-    
-    // Grid
-    ctx.strokeStyle = 'rgba(70, 100, 160, 0.25)';
-    ctx.lineWidth = 0.5;
-    for (let x = 0; x < 1024; x += 24) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, 640);
-      ctx.stroke();
-    }
-    for (let y = 0; y < 640; y += 24) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(1024, y);
-      ctx.stroke();
-    }
-    
-    // Building plan
-    ctx.strokeStyle = 'rgba(20, 40, 100, 0.85)';
-    ctx.lineWidth = 2;
-    const cx = 512, cy = 320;
-    const pw = 300, ph = 300;
-    ctx.strokeRect(cx - pw/2, cy - ph/2, pw, ph);
-    
-    // Core
-    ctx.strokeRect(cx - 40, cy - 40, 80, 80);
-    
-    // Units
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(20, 40, 100, 0.6)';
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        const ux = cx - pw/2 + 20 + i * 70;
-        const uy = cy - ph/2 + 20 + j * 70;
-        if (Math.abs(ux + 35 - cx) > 50 || Math.abs(uy + 35 - cy) > 50) {
-          ctx.strokeRect(ux, uy, 60, 60);
+
+        function raf(time) {
+            lenis.raf(time);
+            requestAnimationFrame(raf);
         }
-      }
-    }
-    
-    // Dimensions
-    ctx.fillStyle = 'rgba(20, 40, 100, 0.8)';
-    ctx.font = '14px monospace';
-    ctx.fillText('22.0m', cx - 20, cy - ph/2 - 10);
-    ctx.fillText('22.0m', cx + pw/2 + 10, cy + 5);
-    
-    // Title
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('MERIDIAN TOWER', 40, 60);
-    ctx.font = '12px monospace';
-    ctx.fillText('TYPICAL FLOOR PLAN · SCALE 1:200', 40, 85);
-    ctx.fillText('DRAWN: 2026-12-30', 40, 105);
-    
-    // North arrow
-    ctx.beginPath();
-    ctx.moveTo(950, 80);
-    ctx.lineTo(940, 110);
-    ctx.lineTo(960, 110);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(20, 40, 100, 0.85)';
-    ctx.fill();
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('N', 945, 75);
-    
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.encoding = THREE.sRGBEncoding;
-    return texture;
-  }
-  
-  const blueprintPaper = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 3.75),
-    new THREE.MeshStandardMaterial({
-      map: createBlueprintTexture(),
-      roughness: 0.9,
-      metalness: 0.0
-    })
-  );
-  blueprintPaper.rotation.x = -Math.PI / 2;
-  blueprintPaper.position.set(0, 0.01, 0);
-  blueprintPaper.receiveShadow = true;
-  studioGroup.add(blueprintPaper);
-  
-  // Props: pencil
-  const pencil = new THREE.Group();
-  const pencilBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8),
-    new THREE.MeshStandardMaterial({ color: 0xd4a040, roughness: 0.6 })
-  );
-  pencilBody.rotation.z = Math.PI / 2;
-  pencil.add(pencilBody);
-  const pencilTip = new THREE.Mesh(
-    new THREE.ConeGeometry(0.05, 0.15, 8),
-    new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.8 })
-  );
-  pencilTip.rotation.z = -Math.PI / 2;
-  pencilTip.position.x = 0.67;
-  pencil.add(pencilTip);
-  pencil.position.set(2.5, 0.08, 1.2);
-  pencil.rotation.y = 0.4;
-  pencil.castShadow = true;
-  studioGroup.add(pencil);
-  
-  // Props: ruler
-  const ruler = new THREE.Mesh(
-    new THREE.BoxGeometry(2, 0.03, 0.25),
-    new THREE.MeshStandardMaterial({ color: 0xc8b890, roughness: 0.5, metalness: 0.3 })
-  );
-  ruler.position.set(-2.5, 0.03, -1.5);
-  ruler.rotation.y = -0.3;
-  ruler.castShadow = true;
-  studioGroup.add(ruler);
-  
-  // Props: coffee cup
-  const cup = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.25, 0.22, 0.5, 16),
-    new THREE.MeshStandardMaterial({ color: 0xf0e8d8, roughness: 0.7 })
-  );
-  cup.position.set(-3, 0.25, 1.8);
-  cup.castShadow = true;
-  studioGroup.add(cup);
-  
-  // --- LAYER 2: Ground Projection ---
-  const groundProjectionGroup = new THREE.Group();
-  buildingGroup.add(groundProjectionGroup);
-  
-  function createGroundProjection() {
-    const group = new THREE.Group();
-    const lineMat = new THREE.LineBasicMaterial({
-      color: 0xff9050,
-      transparent: true,
-      opacity: 0.8,
-      blending: THREE.AdditiveBlending
-    });
-    
-    const w = B.baseWidth;
-    const d = B.baseDepth;
-    
-    const outline = [
-      new THREE.Vector3(-w/2, 0.05, -d/2),
-      new THREE.Vector3(w/2, 0.05, -d/2),
-      new THREE.Vector3(w/2, 0.05, d/2),
-      new THREE.Vector3(-w/2, 0.05, d/2),
-      new THREE.Vector3(-w/2, 0.05, -d/2)
-    ];
-    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(outline), lineMat));
-    
-    // Survey grid
-    const gridMat = lineMat.clone();
-    gridMat.opacity = 0.25;
-    for (let i = -w/2; i <= w/2; i += w/8) {
-      const pts = [new THREE.Vector3(i, 0.05, -d/2), new THREE.Vector3(i, 0.05, d/2)];
-      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat));
-    }
-    for (let i = -d/2; i <= d/2; i += d/8) {
-      const pts = [new THREE.Vector3(-w/2, 0.05, i), new THREE.Vector3(w/2, 0.05, i)];
-      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat));
-    }
-    
-    // Core outline
-    const core = [
-      new THREE.Vector3(-3, 0.05, -3),
-      new THREE.Vector3(3, 0.05, -3),
-      new THREE.Vector3(3, 0.05, 3),
-      new THREE.Vector3(-3, 0.05, 3),
-      new THREE.Vector3(-3, 0.05, -3)
-    ];
-    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(core), lineMat));
-    
-    // Glowing markers at column positions
-    const markerGeom = new THREE.SphereGeometry(0.25, 8, 6);
-    const markerMat = new THREE.MeshBasicMaterial({
-      color: 0xff9050,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending
-    });
-    
-    for (let x = -w/2; x <= w/2; x += w/4) {
-      for (let z = -d/2; z <= d/2; z += d/4) {
-        const marker = new THREE.Mesh(markerGeom, markerMat);
-        marker.position.set(x, 0.1, z);
-        group.add(marker);
-      }
-    }
-    
-    // Outer survey stakes
-    const stakeGeom = new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6);
-    const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff6030, emissive: 0xff4020, emissiveIntensity: 0.3 });
-    [[-w/2, -d/2], [w/2, -d/2], [w/2, d/2], [-w/2, d/2]].forEach(([x, z]) => {
-      const stake = new THREE.Mesh(stakeGeom, stakeMat);
-      stake.position.set(x, 0.4, z);
-      group.add(stake);
-    });
-    
-    return group;
-  }
-  
-  const groundProjection = createGroundProjection();
-  groundProjectionGroup.add(groundProjection);
-  
-  // --- LAYER 3: Structure (Concrete) ---
-  const structureGroup = new THREE.Group();
-  buildingGroup.add(structureGroup);
-  
-  const floorGroups = [];
-  
-  for (let floor = 0; floor < B.floors; floor++) {
-    const floorGroup = new THREE.Group();
-    floorGroup.userData.floor = floor;
-    const y = floor * B.floorHeight;
-    const taper = Math.pow(B.taperFactor, floor);
-    const w = B.baseWidth * taper;
-    const d = B.baseDepth * taper;
-    
-    // Floor slab - with slight overhang for shadow gap
-    const slabThickness = 0.4;
-    const slab = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.3, slabThickness, d + 0.3),
-      materials.concrete
-    );
-    slab.position.y = y;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    floorGroup.add(slab);
-    
-    // Slab edge (darker strip for depth)
-    const slabEdge = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.35, 0.08, d + 0.35),
-      materials.concreteDark
-    );
-    slabEdge.position.y = y - 0.2;
-    floorGroup.add(slabEdge);
-    
-    // Columns
-    const columnPositions = [
-      [-w/2 + 0.5, -d/2 + 0.5],
-      [w/2 - 0.5, -d/2 + 0.5],
-      [w/2 - 0.5, d/2 - 0.5],
-      [-w/2 + 0.5, d/2 - 0.5],
-      [0, -d/2 + 0.5],
-      [0, d/2 - 0.5],
-      [-w/2 + 0.5, 0],
-      [w/2 - 0.5, 0]
-    ];
-    
-    columnPositions.forEach(([cx, cz]) => {
-      const column = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, B.floorHeight, 0.8),
-        materials.concrete
-      );
-      column.position.set(cx, y + B.floorHeight/2, cz);
-      column.castShadow = true;
-      column.receiveShadow = true;
-      floorGroup.add(column);
-    });
-    
-    // Edge beams
-    const beamThickness = 0.5;
-    const beams = [
-      { pos: [0, y + B.floorHeight - beamThickness/2, -d/2 + 0.25], size: [w, beamThickness, 0.5] },
-      { pos: [0, y + B.floorHeight - beamThickness/2, d/2 - 0.25], size: [w, beamThickness, 0.5] },
-      { pos: [-w/2 + 0.25, y + B.floorHeight - beamThickness/2, 0], size: [0.5, beamThickness, d] },
-      { pos: [w/2 - 0.25, y + B.floorHeight - beamThickness/2, 0], size: [0.5, beamThickness, d] }
-    ];
-    
-    beams.forEach(b => {
-      const beam = new THREE.Mesh(
-        new THREE.BoxGeometry(...b.size),
-        materials.concrete
-      );
-      beam.position.set(...b.pos);
-      beam.castShadow = true;
-      beam.receiveShadow = true;
-      floorGroup.add(beam);
-    });
-    
-    // Cantilevered balcony at floor 6
-    if (floor === 5) {
-      const balcony = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 4, 0.3, 3),
-        materials.concrete
-      );
-      balcony.position.set(0, y, d/2 + 1.5);
-      balcony.castShadow = true;
-      balcony.receiveShadow = true;
-      floorGroup.add(balcony);
-    }
-    
-    structureGroup.add(floorGroup);
-    floorGroups.push(floorGroup);
-  }
-  
-  // Foundation
-  const foundation = new THREE.Mesh(
-    new THREE.BoxGeometry(B.baseWidth + 2, 0.6, B.baseDepth + 2),
-    materials.concreteDark
-  );
-  foundation.position.y = -0.3;
-  foundation.castShadow = true;
-  foundation.receiveShadow = true;
-  structureGroup.add(foundation);
-  
-  // Podium (dark polished stone base)
-  const podium = new THREE.Mesh(
-    new THREE.BoxGeometry(B.baseWidth + 4, 1.2, B.baseDepth + 4),
-    new THREE.MeshStandardMaterial({
-      map: stoneTex,
-      roughness: 0.3,
-      metalness: 0.1,
-      color: 0x3a3530
-    })
-  );
-  podium.position.y = 0.6;
-  podium.castShadow = true;
-  podium.receiveShadow = true;
-  structureGroup.add(podium);
-  
-  // Entrance canopy
-  const canopy = new THREE.Mesh(
-    new THREE.BoxGeometry(8, 0.2, 4),
-    new THREE.MeshStandardMaterial({
-      color: 0x1a1815,
-      roughness: 0.3,
-      metalness: 0.6
-    })
-  );
-  canopy.position.set(0, 4, B.baseDepth/2 + 2);
-  canopy.castShadow = true;
-  structureGroup.add(canopy);
-  
-  // Lobby glow (warm interior light)
-  const lobbyGlow = new THREE.PointLight(0xffcc88, 0, 15);
-  lobbyGlow.position.set(0, 2, B.baseDepth/2 + 1);
-  structureGroup.add(lobbyGlow);
-  
-  // Rooftop crown
-  const crownGroup = new THREE.Group();
-  const topTaper = Math.pow(B.taperFactor, B.floors);
-  const topW = B.baseWidth * topTaper;
-  const topD = B.baseDepth * topTaper;
-  
-  const crownBase = new THREE.Mesh(
-    new THREE.BoxGeometry(topW, 1.5, topD),
-    materials.concrete
-  );
-  crownBase.position.y = totalHeight + 0.75;
-  crownBase.castShadow = true;
-  crownGroup.add(crownBase);
-  
-  const crownTop = new THREE.Mesh(
-    new THREE.BoxGeometry(topW * 0.7, 2, topD * 0.7),
-    materials.concrete
-  );
-  crownTop.position.y = totalHeight + 2.5;
-  crownTop.castShadow = true;
-  crownGroup.add(crownTop);
-  
-  // Spire
-  const spire = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.2, 6, 8),
-    materials.steelBright
-  );
-  spire.position.y = totalHeight + 6.5;
-  spire.castShadow = true;
-  crownGroup.add(spire);
-  
-  // Aviation light
-  const aviationLight = new THREE.Mesh(
-    new THREE.SphereGeometry(0.15, 8, 6),
-    new THREE.MeshBasicMaterial({ color: 0xff3020 })
-  );
-  aviationLight.position.y = totalHeight + 9.5;
-  crownGroup.add(aviationLight);
-  
-  const aviationPointLight = new THREE.PointLight(0xff3020, 0, 8);
-  aviationPointLight.position.y = totalHeight + 9.5;
-  crownGroup.add(aviationPointLight);
-  
-  structureGroup.add(crownGroup);
-  
-  // --- LAYER 4: Facade (Glass + Mullions) ---
-  const facadeGroup = new THREE.Group();
-  buildingGroup.add(facadeGroup);
-  
-  // Collect glass panels for animation
-  const glassPanels = [];
-  
-  for (let floor = 0; floor < B.floors; floor++) {
-    const y = floor * B.floorHeight;
-    const taper = Math.pow(B.taperFactor, floor);
-    const w = B.baseWidth * taper;
-    const d = B.baseDepth * taper;
-    
-    const glassHeight = B.floorHeight - 0.4;
-    
-    // Four glass walls per floor
-    const wallConfigs = [
-      { pos: [0, y + 0.2 + glassHeight/2, -d/2 + 0.05], size: [w - 1.6, glassHeight, 0.08], rot: 0 },
-      { pos: [0, y + 0.2 + glassHeight/2, d/2 - 0.05], size: [w - 1.6, glassHeight, 0.08], rot: 0 },
-      { pos: [-w/2 + 0.05, y + 0.2 + glassHeight/2, 0], size: [0.08, glassHeight, d - 1.6], rot: Math.PI/2 },
-      { pos: [w/2 - 0.05, y + 0.2 + glassHeight/2, 0], size: [0.08, glassHeight, d - 1.6], rot: Math.PI/2 }
-    ];
-    
-    wallConfigs.forEach((wall, wallIdx) => {
-      // Choose lit or dark glass randomly per panel
-      const isLit = floor > 2 && Math.random() > 0.65;
-      const glassMat = floor === 0 ? materials.glassDark : (isLit ? materials.glassLit : materials.glass);
-      
-      const glass = new THREE.Mesh(
-        new THREE.BoxGeometry(...wall.size),
-        glassMat
-      );
-      glass.position.set(...wall.pos);
-      glass.userData.floor = floor;
-      glass.userData.isLit = isLit;
-      facadeGroup.add(glass);
-      glassPanels.push(glass);
-    });
-    
-    // Balcony railing (glass) on floor 6
-    if (floor === 5) {
-      const railing = new THREE.Mesh(
-        new THREE.BoxGeometry(B.baseWidth * Math.pow(B.taperFactor, 5) + 4, 1.1, 0.08),
-        materials.glass
-      );
-      railing.position.set(0, y + 0.6, B.baseDepth * Math.pow(B.taperFactor, 5)/2 + 2.95);
-      facadeGroup.add(railing);
-      
-      // Railing cap (metal)
-      const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(B.baseWidth * Math.pow(B.taperFactor, 5) + 4, 0.08, 0.15),
-        materials.steel
-      );
-      cap.position.set(0, y + 1.15, B.baseDepth * Math.pow(B.taperFactor, 5)/2 + 2.95);
-      facadeGroup.add(cap);
-    }
-    
-    // Mullions (vertical)
-    const mullionCount = 6;
-    for (let i = 1; i < mullionCount; i++) {
-      const mx = -w/2 + 0.8 + i * ((w - 1.6) / mullionCount);
-      
-      const m1 = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, glassHeight, 0.12),
-        materials.steel
-      );
-      m1.position.set(mx, y + 0.2 + glassHeight/2, -d/2 + 0.05);
-      facadeGroup.add(m1);
-      
-      const m2 = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, glassHeight, 0.12),
-        materials.steel
-      );
-      m2.position.set(mx, y + 0.2 + glassHeight/2, d/2 - 0.05);
-      facadeGroup.add(m2);
-    }
-    
-    for (let i = 1; i < mullionCount; i++) {
-      const mz = -d/2 + 0.8 + i * ((d - 1.6) / mullionCount);
-      
-      const m1 = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, glassHeight, 0.06),
-        materials.steel
-      );
-      m1.position.set(-w/2 + 0.05, y + 0.2 + glassHeight/2, mz);
-      facadeGroup.add(m1);
-      
-      const m2 = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, glassHeight, 0.06),
-        materials.steel
-      );
-      m2.position.set(w/2 - 0.05, y + 0.2 + glassHeight/2, mz);
-      facadeGroup.add(m2);
-    }
-  }
-  
+        requestAnimationFrame(raf);
 
-  // --- LUXURY RESIDENTIAL FACADE: wraparound terraces, glass balustrades and bronze fins ---
-  // Individual facade children preserve the existing floor-by-floor finish reveal.
-  const balconyConcrete = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.72, metalness: 0.04 });
-  const balconySoffit = new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.62, metalness: 0.18 });
-  const bronzeTrim = new THREE.MeshStandardMaterial({ color: 0x806747, roughness: 0.34, metalness: 0.78 });
-  const balconyGlass = new THREE.MeshPhysicalMaterial({
-    color: 0x9eb9c0, roughness: 0.16, metalness: 0.12,
-    transparent: true, opacity: 0.48, transmission: 0.18, thickness: 0.08, envMapIntensity: 1.15
-  });
-  const planterStone = new THREE.MeshStandardMaterial({ color: 0x48463f, roughness: 0.88, metalness: 0.02 });
-  const planterGreen = new THREE.MeshStandardMaterial({ color: 0x354b36, roughness: 0.94 });
+        // Preloader Logic
+        window.addEventListener('load', () => {
+            const loaderText = document.getElementById('loader-text');
+            const loaderBar = document.getElementById('loader-bar');
+            const loaderPercent = document.getElementById('loader-percent');
+            const preloader = document.getElementById('preloader');
+            
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    
+                    setTimeout(() => {
+                        gsap.to(preloader, {
+                            opacity: 0,
+                            duration: 0.8,
+                            onComplete: () => {
+                                preloader.style.display = 'none';
+                                initCinematicScroll();
+                            }
+                        });
+                    }, 500);
+                }
+                loaderBar.style.width = `${progress}%`;
+                loaderPercent.textContent = `${Math.floor(progress)}%`;
+            }, 100);
 
-  for (let floor = 0; floor < B.floors; floor++) {
-    const y = floor * B.floorHeight;
-    const taper = Math.pow(B.taperFactor, floor);
-    const w = B.baseWidth * taper;
-    const d = B.baseDepth * taper;
-    const deckDepth = 1.55;
-    const railY = y + 0.72;
-    const outerZ = d / 2 + deckDepth;
-
-    const decks = [
-      { size: [w + 2.0, 0.22, deckDepth], pos: [0, y + 0.08, d / 2 + deckDepth / 2] },
-      { size: [w + 2.0, 0.22, deckDepth], pos: [0, y + 0.08, -d / 2 - deckDepth / 2] },
-      { size: [deckDepth, 0.22, d - 1.2], pos: [w / 2 + deckDepth / 2, y + 0.08, 0] },
-      { size: [deckDepth, 0.22, d - 1.2], pos: [-w / 2 - deckDepth / 2, y + 0.08, 0] }
-    ];
-    decks.forEach((deck, index) => {
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(...deck.size), balconyConcrete);
-      slab.position.set(...deck.pos); slab.castShadow = true; slab.receiveShadow = true;
-      facadeGroup.add(slab);
-      const shadowLine = new THREE.Mesh(
-        new THREE.BoxGeometry(deck.size[0], 0.055, deck.size[2]), balconySoffit
-      );
-      shadowLine.position.set(deck.pos[0], y - 0.055, deck.pos[2]);
-      facadeGroup.add(shadowLine);
-    });
-
-    const railRuns = [
-      { pos: [0, railY, outerZ], size: [w + 1.9, 1.05, 0.075], cap: [w + 1.9, 0.055, 0.11], capPos: [0, y + 1.27, outerZ] },
-      { pos: [0, railY, -outerZ], size: [w + 1.9, 1.05, 0.075], cap: [w + 1.9, 0.055, 0.11], capPos: [0, y + 1.27, -outerZ] },
-      { pos: [w / 2 + deckDepth, railY, 0], size: [0.075, 1.05, d - 1.2], cap: [0.11, 0.055, d - 1.2], capPos: [w / 2 + deckDepth, y + 1.27, 0] },
-      { pos: [-w / 2 - deckDepth, railY, 0], size: [0.075, 1.05, d - 1.2], cap: [0.11, 0.055, d - 1.2], capPos: [-w / 2 - deckDepth, y + 1.27, 0] }
-    ];
-    railRuns.forEach(run => {
-      const glassRail = new THREE.Mesh(new THREE.BoxGeometry(...run.size), balconyGlass);
-      glassRail.position.set(...run.pos); facadeGroup.add(glassRail);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(...run.cap), bronzeTrim);
-      cap.position.set(...run.capPos); facadeGroup.add(cap);
-    });
-
-    // Recessed vertical bronze fins create a deliberate rhythm across the glass elevations.
-    for (let side = 0; side < 4; side++) {
-      for (let fin = 0; fin < 3; fin++) {
-        const offset = (fin - 1) * (side < 2 ? w * 0.29 : d * 0.29);
-        const finMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(side < 2 ? 0.095 : 0.12, B.floorHeight - 0.32, side < 2 ? 0.12 : 0.095),
-          bronzeTrim
-        );
-        if (side === 0) finMesh.position.set(offset, y + B.floorHeight / 2, -d / 2 - 0.015);
-        if (side === 1) finMesh.position.set(offset, y + B.floorHeight / 2, d / 2 + 0.015);
-        if (side === 2) finMesh.position.set(-w / 2 - 0.015, y + B.floorHeight / 2, offset);
-        if (side === 3) finMesh.position.set(w / 2 + 0.015, y + B.floorHeight / 2, offset);
-        facadeGroup.add(finMesh);
-      }
-    }
-
-    if (floor % 2 === 1) {
-      [-1, 1].forEach(side => {
-        const planter = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.62), planterStone);
-        planter.position.set(side * (w * 0.31), y + 0.43, outerZ - 0.35);
-        planter.castShadow = true; facadeGroup.add(planter);
-        for (let leaf = 0; leaf < 5; leaf++) {
-          const shrub = new THREE.Mesh(new THREE.SphereGeometry(0.22 + (leaf % 2) * 0.045, 7, 6), planterGreen);
-          shrub.scale.set(1.15, 0.72, 0.9);
-          shrub.position.set(side * (w * 0.31) - 0.78 + leaf * 0.39, y + 0.78 + (leaf % 2) * 0.06, outerZ - 0.35);
-          facadeGroup.add(shrub);
-        }
-      });
-    }
-  }
-
-  // Sculpted entrance portal and recessed lobby glazing.
-  const entrancePortal = new THREE.Mesh(new THREE.BoxGeometry(9.2, 4.2, 0.32), bronzeTrim);
-  entrancePortal.position.set(0, 2.15, B.baseDepth / 2 + 2.12);
-  facadeGroup.add(entrancePortal);
-  const entranceRecess = new THREE.Mesh(new THREE.BoxGeometry(8.35, 3.55, 0.18), materials.glassDark);
-  entranceRecess.position.set(0, 2.05, B.baseDepth / 2 + 2.31);
-  facadeGroup.add(entranceRecess);
-  const entranceHeader = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.18, 4.4), bronzeTrim);
-  entranceHeader.position.set(0, 4.13, B.baseDepth / 2 + 2.05);
-  facadeGroup.add(entranceHeader);
-
-  // Fine stone piers articulate the podium frontage.
-  const podiumDetailMat = new THREE.MeshStandardMaterial({ color: 0x625d53, roughness: 0.48, metalness: 0.12 });
-  for (let i = 0; i < 8; i++) {
-    const x = -B.baseWidth / 2 - 1.6 + i * ((B.baseWidth + 3.2) / 7);
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.08, 0.16), podiumDetailMat);
-    pier.position.set(x, 0.62, B.baseDepth / 2 + 2.02);
-    facadeGroup.add(pier);
-  }
-
-  // ============================================================
-  // ENVIRONMENT
-  // ============================================================
-  const environmentGroup = new THREE.Group();
-  buildingGroup.add(environmentGroup);
-  
-  // Earth/soil base (visible in early phases)
-  const earthPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(400, 400),
-    materials.earth
-  );
-  earthPlane.rotation.x = -Math.PI / 2;
-  earthPlane.position.y = -0.02;
-  earthPlane.receiveShadow = true;
-  environmentGroup.add(earthPlane);
-
-  // Natural ground relief: subtle uneven earth instead of a perfectly flat game surface.
-  const terrainGeometry = new THREE.PlaneGeometry(400, 400, 80, 80);
-  const terrainPositions = terrainGeometry.attributes.position;
-  for (let i = 0; i < terrainPositions.count; i++) {
-    const x = terrainPositions.getX(i);
-    const z = terrainPositions.getY(i);
-    const broad = Math.sin(x * 0.035) * Math.cos(z * 0.028) * 0.22;
-    const fine = Math.sin(x * 0.19 + z * 0.13) * 0.045;
-    terrainPositions.setZ(i, broad + fine);
-  }
-  terrainGeometry.computeVertexNormals();
-  earthPlane.geometry.dispose();
-  earthPlane.geometry = terrainGeometry;
-
-  // Perimeter access roads and shoulders around the construction district.
-  const siteRoadTexture = makeSiteSurfaceTexture('#343638', 900, 4511);
-  const siteRoadMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff, map: siteRoadTexture, roughness: 0.96, metalness: 0.0
-  });
-  const roadShoulderMaterial = new THREE.MeshStandardMaterial({
-    color: 0x777064, roughness: 1.0, metalness: 0.0
-  });
-  function addRoad(x, z, width, length, rotationY) {
-    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(width + 3, 0.12, length + 3), roadShoulderMaterial);
-    shoulder.position.set(x, 0.02, z);
-    shoulder.rotation.y = rotationY;
-    shoulder.receiveShadow = true;
-    environmentGroup.add(shoulder);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(width, length), siteRoadMaterial);
-    road.rotation.set(-Math.PI / 2, 0, 0);
-    road.rotation.y = rotationY;
-    road.position.set(x, 0.09, z);
-    road.receiveShadow = true;
-    environmentGroup.add(road);
-    const dashMaterial = new THREE.MeshBasicMaterial({ color: 0xc8b98e, transparent: true, opacity: 0.65 });
-    for (let p = -length / 2 + 5; p < length / 2 - 3; p += 12) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 4), dashMaterial);
-      dash.rotation.x = -Math.PI / 2;
-      dash.rotation.y = rotationY;
-      dash.position.set(x + Math.sin(rotationY) * p, 0.105, z + Math.cos(rotationY) * p);
-      environmentGroup.add(dash);
-    }
-  }
-  addRoad(0, 86, 13, 190, 0);
-  addRoad(0, -86, 13, 190, 0);
-  addRoad(86, 0, 13, 190, Math.PI / 2);
-  addRoad(-86, 0, 13, 190, Math.PI / 2);
-
-  // Distant urban context: varied low- and mid-rise blocks to establish a real city horizon.
-  const skylineGroup = new THREE.Group();
-  const skylineMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.94 }),
-    new THREE.MeshStandardMaterial({ color: 0x91877a, roughness: 0.9 }),
-    new THREE.MeshStandardMaterial({ color: 0x555b60, roughness: 0.88 })
-  ];
-  const skylineGeometry = new THREE.BoxGeometry(1, 1, 1);
-  const skylineCount = 72;
-  const skyline = new THREE.InstancedMesh(skylineGeometry, skylineMaterials[0], skylineCount);
-  const skylineDummy = new THREE.Object3D();
-  let skylineSeed = 48271;
-  function skylineRandom() {
-    skylineSeed = (skylineSeed * 16807) % 2147483647;
-    return (skylineSeed - 1) / 2147483646;
-  }
-  for (let i = 0; i < skylineCount; i++) {
-    const angle = skylineRandom() * Math.PI * 2;
-    const radius = 118 + skylineRandom() * 62;
-    const width = 8 + skylineRandom() * 18;
-    const depth = 8 + skylineRandom() * 18;
-    const height = 8 + skylineRandom() * 34;
-    skylineDummy.position.set(Math.cos(angle) * radius, height / 2 - 0.05, Math.sin(angle) * radius);
-    skylineDummy.scale.set(width, height, depth);
-    skylineDummy.rotation.y = skylineRandom() * Math.PI;
-    skylineDummy.updateMatrix();
-    skyline.setMatrixAt(i, skylineDummy.matrix);
-    skyline.setColorAt(i, new THREE.Color(skylineMaterials[Math.floor(skylineRandom() * skylineMaterials.length)].color));
-  }
-  skyline.instanceMatrix.needsUpdate = true;
-  if (skyline.instanceColor) skyline.instanceColor.needsUpdate = true;
-  skyline.castShadow = true;
-  skyline.receiveShadow = true;
-  skylineGroup.add(skyline);
-  environmentGroup.add(skylineGroup);
-  
-  // ACTIVE CONSTRUCTION SITE — real excavation, foundations and site logistics.
-  const siteGroup = new THREE.Group();
-  environmentGroup.add(siteGroup);
-
-  const soilMat = new THREE.MeshStandardMaterial({ color: 0x66503a, roughness: 1.0 });
-  const cutSoilMat = new THREE.MeshStandardMaterial({ color: 0x51402f, roughness: 1.0 });
-  const compactedMat = new THREE.MeshStandardMaterial({ color: 0x75624b, roughness: 1.0 });
-  const concreteSiteMat = new THREE.MeshStandardMaterial({ color: 0x85827b, roughness: 0.92 });
-  const wetConcreteMat = new THREE.MeshStandardMaterial({ color: 0x666a68, roughness: 0.82 });
-  const steelSiteMat = new THREE.MeshStandardMaterial({ color: 0x343a3d, metalness: 0.72, roughness: 0.42 });
-  const rustRebarMat = new THREE.MeshStandardMaterial({ color: 0x704a35, metalness: 0.58, roughness: 0.72 });
-  const timberMat = new THREE.MeshStandardMaterial({ color: 0x725337, roughness: 0.96 });
-  const safetyMat = new THREE.MeshStandardMaterial({ color: 0xd4a52f, roughness: 0.82 });
-  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x827b6c, roughness: 1.0 });
-
-  // High-frequency material detail: packed earth, exposed cut soil and cast concrete.
-  function makeSiteSurfaceTexture(base, count, seedOffset) {
-    const c = makeCanvas(512, 512);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 512, 512);
-    let seed = seedOffset;
-    const rnd = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-    const pixels = ctx.getImageData(0, 0, 512, 512);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const n = (rnd() - 0.5) * 34;
-      pixels.data[i] = Math.max(0, Math.min(255, pixels.data[i] + n));
-      pixels.data[i+1] = Math.max(0, Math.min(255, pixels.data[i+1] + n));
-      pixels.data[i+2] = Math.max(0, Math.min(255, pixels.data[i+2] + n));
-    }
-    ctx.putImageData(pixels, 0, 0);
-    for (let i = 0; i < count; i++) {
-      const x = rnd() * 512, y = rnd() * 512;
-      const radius = 1 + rnd() * 8;
-      ctx.fillStyle = rnd() > 0.5 ? 'rgba(35,27,19,0.18)' : 'rgba(211,190,153,0.15)';
-      ctx.beginPath(); ctx.ellipse(x,y,radius*1.8,radius, rnd()*Math.PI,0,Math.PI*2); ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3,3);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  const soilTexture = makeSiteSurfaceTexture('#66503a', 1700, 9127);
-  const cutSoilTexture = makeSiteSurfaceTexture('#51402f', 1300, 7711);
-  const concreteTexture = createConcreteTexture(512, '#85827b', '#55524d');
-  const concreteRoughness = createRoughnessMap(512);
-  soilMat.map = soilTexture;
-  soilMat.bumpMap = soilTexture;
-  soilMat.bumpScale = 0.24;
-  cutSoilMat.map = cutSoilTexture;
-  cutSoilMat.bumpMap = cutSoilTexture;
-  cutSoilMat.bumpScale = 0.34;
-  compactedMat.map = soilTexture;
-  compactedMat.bumpMap = soilTexture;
-  compactedMat.bumpScale = 0.16;
-  concreteSiteMat.map = concreteTexture;
-  concreteSiteMat.roughnessMap = concreteRoughness;
-  concreteSiteMat.bumpMap = concreteTexture;
-  concreteSiteMat.bumpScale = 0.045;
-  wetConcreteMat.map = concreteTexture;
-  wetConcreteMat.roughness = 0.38;
-  wetConcreteMat.metalness = 0.04;
-  gravelMat.map = soilTexture;
-  gravelMat.bumpMap = soilTexture;
-  gravelMat.bumpScale = 0.18;
-  [soilMat, cutSoilMat, compactedMat, concreteSiteMat, wetConcreteMat, gravelMat].forEach(material => {
-    material.needsUpdate = true;
-  });
-
-  // Subtle tyre ruts pressed into the haul route, with irregular muddy edges.
-  const rutMat = new THREE.MeshStandardMaterial({ color: 0x403326, roughness: 1.0 });
-  for (let side = -1; side <= 1; side += 2) {
-    const points = [];
-    for (let i = 0; i <= 12; i++) {
-      const z = 23 + i * 1.85;
-      const x = side * 1.65 + Math.sin(i * 0.7) * 0.13;
-      points.push(new THREE.Vector3(x, 0.045, z));
-    }
-    const rutCurve = new THREE.CatmullRomCurve3(points);
-    const rut = new THREE.Mesh(new THREE.TubeGeometry(rutCurve, 36, 0.11, 5, false), rutMat);
-    rut.receiveShadow = true;
-    siteGroup.add(rut);
-  }
-
-  // Shallow, broken-edged rainwater pools in low points of the compacted ground.
-  const puddleMat = new THREE.MeshStandardMaterial({
-    color: 0x555b5a, roughness: 0.2, metalness: 0.08,
-    transparent: true, opacity: 0.62
-  });
-  [[-12,7,3.4,1.5],[8,15,2.6,1.1],[17,-7,2.0,1.4],[-7,-16,2.8,1.0]].forEach(([x,z,w,d]) => {
-    const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 28), puddleMat);
-    puddle.rotation.x = -Math.PI / 2;
-    puddle.position.set(x, 0.012, z);
-    puddle.scale.set(w, d, 1);
-    siteGroup.add(puddle);
-  });
-
-  // Excavator parked on the excavated edge. Layered track, rollers, cab and articulated boom.
-  const excavator = new THREE.Group();
-  excavator.position.set(-27, 0.12, 14);
-  const machineYellow = new THREE.MeshStandardMaterial({ color: 0xb88b35, roughness: 0.76, metalness: 0.12 });
-  const machineDark = new THREE.MeshStandardMaterial({ color: 0x292d2e, roughness: 0.9, metalness: 0.22 });
-  const machineGlass = new THREE.MeshStandardMaterial({ color: 0x273943, roughness: 0.22, metalness: 0.28 });
-  const hydraulicMat = new THREE.MeshStandardMaterial({ color: 0x777b79, roughness: 0.38, metalness: 0.82 });
-  function machineBeam(a, b, radius, material) {
-    const va = new THREE.Vector3(a[0],a[1],a[2]);
-    const vb = new THREE.Vector3(b[0],b[1],b[2]);
-    const delta = new THREE.Vector3().subVectors(vb,va);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius*0.82,radius,delta.length(),8),material);
-    mesh.position.copy(va).add(vb).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
-    mesh.castShadow = true;
-    excavator.add(mesh);
-    return mesh;
-  }
-  [-1,1].forEach(side => {
-    const track = new THREE.Mesh(new THREE.BoxGeometry(5.7,0.92,1.12),machineDark);
-    track.position.set(-0.5,0.62,side*1.12);
-    track.castShadow = true; excavator.add(track);
-    for(let i=0;i<9;i++){
-      const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.16,12),steelSiteMat);
-      roller.rotation.x = Math.PI/2;
-      roller.position.set(-2.8+i*0.58,0.62,side*1.72);
-      excavator.add(roller);
-    }
-    for(let i=0;i<19;i++){
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.08,1.17),steelSiteMat);
-      shoe.position.set(-3.25+i*0.31,0.62,side*1.12);
-      excavator.add(shoe);
-    }
-  });
-  const undercarriage = new THREE.Mesh(new THREE.BoxGeometry(3.4,0.55,1.45),machineDark);
-  undercarriage.position.set(-0.5,1.12,0); excavator.add(undercarriage);
-  const counterweight = new THREE.Mesh(new THREE.BoxGeometry(2.2,1.25,2.0),machineYellow);
-  counterweight.position.set(-2.0,1.8,0); counterweight.castShadow=true; excavator.add(counterweight);
-  const engineDeck = new THREE.Mesh(new THREE.BoxGeometry(2.7,0.72,1.9),machineYellow);
-  engineDeck.position.set(-0.45,1.85,0); engineDeck.castShadow=true; excavator.add(engineDeck);
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7,2.0,1.7),machineDark);
-  cab.position.set(0.95,2.55,0); cab.castShadow=true; excavator.add(cab);
-  const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.48,1.48,1.76),machineGlass);
-  cabGlass.position.set(1.0,2.72,0); excavator.add(cabGlass);
-  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.95,0.18,1.95),machineYellow);
-  cabRoof.position.set(0.95,3.62,0); excavator.add(cabRoof);
-  machineBeam([0.2,2.0,0],[2.5,4.6,0],0.42,machineYellow);
-  machineBeam([2.5,4.6,0],[5.4,2.0,0],0.29,machineYellow);
-  machineBeam([2.45,4.45,0],[4.65,2.0,0],0.055,hydraulicMat);
-  machineBeam([0.5,2.2,0],[2.25,4.35,0],0.075,hydraulicMat);
-  const bucket = new THREE.Mesh(new THREE.BoxGeometry(1.25,0.72,1.05),machineDark);
-  bucket.position.set(5.55,1.45,0);
-  bucket.rotation.z = -0.48;
-  bucket.castShadow=true; excavator.add(bucket);
-  for(let i=0;i<5;i++){
-    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.11,0.38,5),steelSiteMat);
-    tooth.rotation.z = -Math.PI/2;
-    tooth.position.set(6.15,1.12,-0.42+i*0.21);
-    excavator.add(tooth);
-  }
-  siteGroup.add(excavator);
-
-
-  // A proper excavated footprint. The tower footprint remains centred at the origin;
-  // the surrounding access roads stay outside the fenced construction compound.
-  const excavation = new THREE.Mesh(new THREE.BoxGeometry(43, 2.5, 43), cutSoilMat);
-  excavation.position.set(0, -1.35, 0);
-  excavation.receiveShadow = true;
-  siteGroup.add(excavation);
-
-  const excavationFloor = new THREE.Mesh(new THREE.PlaneGeometry(40.5, 40.5), compactedMat);
-  excavationFloor.rotation.x = -Math.PI / 2;
-  excavationFloor.position.y = -0.075;
-  excavationFloor.receiveShadow = true;
-  siteGroup.add(excavationFloor);
-
-  // Irregular spoil banks around the excavation edge, not a clean decorative plaza.
-  let siteSeed = 9137;
-  function siteRand() {
-    siteSeed = (siteSeed * 16807) % 2147483647;
-    return (siteSeed - 1) / 2147483646;
-  }
-  for (let i = 0; i < 34; i++) {
-    const side = i % 4;
-    const along = -27 + siteRand() * 54;
-    const h = 0.7 + siteRand() * 1.7;
-    const mound = new THREE.Mesh(
-      new THREE.ConeGeometry(2.2 + siteRand() * 2.6, h, 7),
-      soilMat
-    );
-    if (side === 0) mound.position.set(along, h * 0.42, -25 - siteRand() * 3);
-    if (side === 1) mound.position.set(along, h * 0.42, 25 + siteRand() * 3);
-    if (side === 2) mound.position.set(-25 - siteRand() * 3, h * 0.42, along);
-    if (side === 3) mound.position.set(25 + siteRand() * 3, h * 0.42, along);
-    mound.rotation.y = siteRand() * Math.PI;
-    mound.castShadow = true;
-    mound.receiveShadow = true;
-    siteGroup.add(mound);
-  }
-
-  // Compacted haul route into the site from the south; it stops at the gate,
-  // never passing underneath the building.
-  const haulRoute = new THREE.Mesh(new THREE.PlaneGeometry(9, 27), gravelMat);
-  haulRoute.rotation.x = -Math.PI / 2;
-  haulRoute.position.set(0, 0.025, 34.5);
-  haulRoute.receiveShadow = true;
-  siteGroup.add(haulRoute);
-  for (let i = 0; i < 46; i++) {
-    const stone = new THREE.Mesh(
-      new THREE.SphereGeometry(0.12 + siteRand() * 0.18, 5, 4),
-      i % 3 ? gravelMat : soilMat
-    );
-    stone.position.set((siteRand() - 0.5) * 8, 0.06 + siteRand() * 0.04, 22 + siteRand() * 24);
-    stone.scale.set(1.6, 0.45, 1);
-    siteGroup.add(stone);
-  }
-
-  // Reinforced concrete strip footings and pile caps beneath the future tower.
-  const footingPositions = [
-    [-8.5,-8.5], [0,-8.5], [8.5,-8.5],
-    [-8.5,0], [8.5,0],
-    [-8.5,8.5], [0,8.5], [8.5,8.5]
-  ];
-  footingPositions.forEach(([x,z], index) => {
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 4.2), concreteSiteMat);
-    cap.geometry.computeVertexNormals();
-    cap.position.set(x, 0.38, z);
-    cap.castShadow = true; cap.receiveShadow = true;
-    siteGroup.add(cap);
-
-    // Exposed reinforcement starter bars rising from each pile cap.
-    for (let a = -1; a <= 1; a++) {
-      for (let b = -1; b <= 1; b++) {
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.2, 7), rustRebarMat);
-        bar.position.set(x + a * 0.72, 2.25 + (index % 2) * 0.12, z + b * 0.72);
-        bar.castShadow = true;
-        siteGroup.add(bar);
-      }
-    }
-    // Horizontal ties around the starter cage.
-    for (let y = 1.0; y <= 3.5; y += 0.55) {
-      const tie = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.07, 2.0), rustRebarMat);
-      tie.position.set(x, y, z);
-      siteGroup.add(tie);
-    }
-  });
-
-  // Foundation raft edge shuttering and timber formwork.
-  const formworkRuns = [
-    {x:0,z:-11.8,w:25,d:0.22}, {x:0,z:11.8,w:25,d:0.22},
-    {x:-11.8,z:0,w:0.22,d:25}, {x:11.8,z:0,w:0.22,d:25}
-  ];
-  formworkRuns.forEach(run => {
-    const board = new THREE.Mesh(new THREE.BoxGeometry(run.w, 1.1, run.d), timberMat);
-    board.position.set(run.x, 0.55, run.z);
-    board.castShadow = true; board.receiveShadow = true;
-    siteGroup.add(board);
-  });
-
-  // Temporary scaffold standards and ledgers around the active core footprint.
-  const scaffoldMat = new THREE.MeshStandardMaterial({ color: 0x657078, metalness: 0.78, roughness: 0.48 });
-  for (let level = 0; level < 4; level++) {
-    const y = 1.2 + level * 2.1;
-    for (let side = 0; side < 4; side++) {
-      for (let n = -5; n <= 5; n++) {
-        const p = n * 2.1;
-        let x = p, z = -13.6;
-        if (side === 1) { x = 13.6; z = p; }
-        if (side === 2) { x = p; z = 13.6; }
-        if (side === 3) { x = -13.6; z = p; }
-        const standard = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,8.4,6), scaffoldMat);
-        standard.position.set(x, 4.2, z);
-        standard.castShadow = true;
-        siteGroup.add(standard);
-        if (n === -5 || n === 5) {
-          const ledger = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,27.2,6), scaffoldMat);
-          ledger.rotation.z = Math.PI / 2;
-          ledger.position.set(0, y, z);
-          if (side === 1 || side === 3) {
-            ledger.rotation.set(0, 0, Math.PI / 2);
-            ledger.scale.set(1, 1, 1);
-            ledger.position.set(x, y, 0);
-          }
-          siteGroup.add(ledger);
-        }
-      }
-    }
-  }
-
-  // Tower crane: lattice mast, cross-braced jib, counter-jib and suspended hook.
-  const craneGroup = new THREE.Group();
-  craneGroup.position.set(21, 0, -18);
-  const craneMast = new THREE.Mesh(new THREE.BoxGeometry(1.15, 48, 1.15), safetyMat);
-  craneMast.position.y = 24;
-  craneMast.castShadow = true;
-  craneGroup.add(craneMast);
-  for (let y = 2; y < 47; y += 3) {
-    for (let side = 0; side < 4; side++) {
-      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,3.2,5), steelSiteMat);
-      const a = side * Math.PI / 2;
-      brace.position.set(Math.cos(a) * 0.45, y + 1.5, Math.sin(a) * 0.45);
-      brace.rotation.z = (side % 2 ? -1 : 1) * 0.72;
-      craneGroup.add(brace);
-    }
-  }
-  const jib = new THREE.Mesh(new THREE.BoxGeometry(39, 0.62, 0.62), safetyMat);
-  jib.position.set(17, 48.4, 0);
-  jib.castShadow = true;
-  craneGroup.add(jib);
-  const counterJib = new THREE.Mesh(new THREE.BoxGeometry(13, 0.7, 0.7), steelSiteMat);
-  counterJib.position.set(-9, 48.4, 0);
-  craneGroup.add(counterJib);
-  const craneTie = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,18,6), steelSiteMat);
-  craneTie.position.set(6, 53, 0);
-  craneTie.rotation.z = -0.8;
-  craneGroup.add(craneTie);
-  const trolley = new THREE.Mesh(new THREE.BoxGeometry(1.4,0.8,1.1), steelSiteMat);
-  trolley.position.set(23, 48, 0);
-  craneGroup.add(trolley);
-  const hookCable = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,13,5), steelSiteMat);
-  hookCable.position.set(23, 41.3, 0);
-  craneGroup.add(hookCable);
-  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.34,0.07,6,10), steelSiteMat);
-  hook.position.set(23, 34.6, 0);
-  craneGroup.add(hook);
-  siteGroup.add(craneGroup);
-
-  // Perimeter hoarding and mesh fence. The compound boundary encloses the plot.
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x77766e, metalness: 0.45, roughness: 0.8 });
-  const fenceSides = [
-    {x:0,z:-43,rot:0}, {x:-43,z:0,rot:Math.PI/2}, {x:43,z:0,rot:Math.PI/2}
-  ];
-  fenceSides.forEach(side => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(86, 2.6, 0.18), fenceMat);
-    rail.position.set(side.x, 1.3, side.z);
-    rail.rotation.y = side.rot;
-    rail.castShadow = true;
-    siteGroup.add(rail);
-    for (let p = -42; p <= 42; p += 3.5) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.0, 0.2), steelSiteMat);
-      if (side.rot === 0) post.position.set(p, 1.5, side.z);
-      else post.position.set(side.x, 1.5, p);
-      siteGroup.add(post);
-    }
-  });
-  // Gate opening faces the haul route.
-  const gatePostMat = new THREE.MeshStandardMaterial({ color: 0xc18c28, roughness: 0.75 });
-  [-5.2,5.2].forEach(x => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.35,3.2,0.35), gatePostMat);
-    post.position.set(x,1.6,43);
-    siteGroup.add(post);
-  });
-
-  // Materials storage, pallet stacks and concrete delivery staging on the north-east edge.
-  for (let i = 0; i < 5; i++) {
-    const pallet = new THREE.Mesh(new THREE.BoxGeometry(3.2,0.22,2.2), timberMat);
-    pallet.position.set(29,0.22 + i * 0.04,-27 + i * 4.2);
-    siteGroup.add(pallet);
-    for (let j = 0; j < 3; j++) {
-      const bundle = new THREE.Mesh(new THREE.BoxGeometry(2.8,0.42,0.58), rustRebarMat);
-      bundle.position.set(29,0.55 + i * 0.04 + j * 0.48,-27 + i * 4.2);
-      bundle.castShadow = true;
-      siteGroup.add(bundle);
-    }
-  }
-
-  // Site safety barriers and a compact plant/equipment staging zone.
-  for (let i = 0; i < 8; i++) {
-    const barrier = new THREE.Mesh(new THREE.BoxGeometry(1.7,0.9,0.16), safetyMat);
-    barrier.position.set(-29 + i * 2.1,0.45,29);
-    barrier.castShadow = true;
-    siteGroup.add(barrier);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(2.0,0.16,0.42), steelSiteMat);
-    foot.position.set(-29 + i * 2.1,0.08,29);
-    siteGroup.add(foot);
-  }
-
-  // Keep the site visible during excavation and structural rise; it remains
-  // a real construction compound until the finished-building reveal.
-  // ============================================================
-  // DUST / POLLEN PARTICLES
-  // ============================================================
-  const particleCount = 90;
-  const particleGeom = new THREE.BufferGeometry();
-  const particlePositions = new Float32Array(particleCount * 3);
-  const particleSizes = new Float32Array(particleCount);
-  const particleVelocities = [];
-  
-  for (let i = 0; i < particleCount; i++) {
-    particlePositions[i * 3] = (Math.random() - 0.5) * 120;
-    particlePositions[i * 3 + 1] = Math.random() * 60;
-    particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 120;
-    particleSizes[i] = 0.035 + Math.random() * 0.055;
-    particleVelocities.push({
-      x: (Math.random() - 0.5) * 0.02,
-      y: 0.01 + Math.random() * 0.02,
-      z: (Math.random() - 0.5) * 0.02
-    });
-  }
-  
-  particleGeom.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
-  particleGeom.setAttribute('size', new THREE.BufferAttribute(particleSizes, 1));
-  
-  const particleMat = new THREE.PointsMaterial({
-    color: 0x8b8173,
-    size: 0.075,
-    transparent: true,
-    opacity: 0.12,
-    depthWrite: false,
-    sizeAttenuation: true
-  });
-  
-  const particles = new THREE.Points(particleGeom, particleMat);
-  scene.add(particles);
-  
-  // ============================================================
-  // INITIAL VISIBILITY
-  // ============================================================
-  facadeGroup.visible = false;
-  environmentGroup.visible = false;
-  groundProjectionGroup.visible = false;
-  structureGroup.visible = false;
-  crownGroup.visible = false;
-  podium.visible = false;
-  canopy.visible = false;
-  floorGroups.forEach(fg => { fg.visible = false; });
-  
-  // ============================================================
-  // CAMERA PATH
-  // ============================================================
-  const cameraKeyframes = [
-    { t: 0, pos: [3, 3.5, 4], look: [0, 0.5, 0], fov: 45 },
-    { t: 2, pos: [4, 3.2, 2], look: [0, 0.5, 0], fov: 45 },
-    { t: 4, pos: [8, 6, 8], look: [0, 0, 0], fov: 50 },
-    { t: 6, pos: [20, 8, 20], look: [0, 2, 0], fov: 50 },
-    { t: 8, pos: [30, 5, 30], look: [0, 8, 0], fov: 45 },
-    { t: 10, pos: [32, 14, 32], look: [0, 15, 0], fov: 45 },
-    { t: 12, pos: [34, 24, 34], look: [0, 22, 0], fov: 45 },
-    { t: 14, pos: [38, 30, 38], look: [0, 22, 0], fov: 45 },
-    { t: 16, pos: [42, 32, 32], look: [0, 22, 0], fov: 45 },
-    { t: 18, pos: [58, 36, 58], look: [0, 20, 0], fov: 50 },
-    { t: 20, pos: [78, 42, 78], look: [0, 18, 0], fov: 55 }
-  ];
-  
-  function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  }
-  function smoothstep(t) { return t * t * (3 - 2 * t); }
-  function lerp(a, b, t) { return a + (b - a) * t; }
-  function lerpV3(a, b, t) {
-    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-  }
-  
-  function getCameraState(time) {
-    let i = 0;
-    for (; i < cameraKeyframes.length - 1; i++) {
-      if (time < cameraKeyframes[i + 1].t) break;
-    }
-    i = Math.min(i, cameraKeyframes.length - 2);
-    
-    const k1 = cameraKeyframes[i];
-    const k2 = cameraKeyframes[i + 1];
-    const localT = (time - k1.t) / (k2.t - k1.t);
-    const eased = easeInOutCubic(Math.max(0, Math.min(1, localT)));
-    
-    return {
-      pos: lerpV3(k1.pos, k2.pos, eased),
-      look: lerpV3(k1.look, k2.look, eased),
-      fov: lerp(k1.fov, k2.fov, eased)
-    };
-  }
-  
-  // ============================================================
-  // TIMELINE CONTROLLER
-  // ============================================================
-  let startTime = null;
-  let isPlaying = false;
-  let sequenceEnded = false;
-  let envMapRendered = false;
-  
-  function updateTimeline(time) {
-    const t = Math.max(0, Math.min(CONFIG.duration, time));
-    const progress = t / CONFIG.duration;
-    
-    // Render env map once when building is visible (for reflections)
-    if (!envMapRendered && t > 14 && structureGroup.visible) {
-      facadeGroup.visible = true;
-      cubeCamera.update(renderer, scene);
-      materials.glass.envMap = cubeRenderTarget.texture;
-      materials.glassLit.envMap = cubeRenderTarget.texture;
-      materials.glassDark.envMap = cubeRenderTarget.texture;
-      materials.water.envMap = cubeRenderTarget.texture;
-      facadeGroup.visible = t >= 13;
-      envMapRendered = true;
-    }
-    
-    // Progress UI
-    document.getElementById('progress-fill').style.width = (progress * 100) + '%';
-    const secs = Math.floor(t);
-    document.getElementById('progress-time').textContent = 
-      `00:${String(secs).padStart(2, '0')} / 00:20`;
-    
-    // Phase label
-    let currentPhase = PHASES[0];
-    for (const phase of PHASES) {
-      if (t >= phase.start && t < phase.end) {
-        currentPhase = phase;
-        break;
-      }
-    }
-    if (t >= CONFIG.duration) currentPhase = PHASES[4];
-    
-    const phaseLabel = document.getElementById('phase-label');
-    phaseLabel.querySelector('.phase-number').textContent = 
-      `PHASE ${currentPhase.number} / 05`;
-    phaseLabel.querySelector('.phase-title').textContent = currentPhase.name;
-    
-    // Toggle body class for reveal phase
-    if (t >= 17) {
-      document.body.classList.add('phase-reveal');
-    } else {
-      document.body.classList.remove('phase-reveal');
-    }
-    
-    // ============ PHASE 1: BLUEPRINT (0-4s) ============
-    if (t < 4) {
-      studioGroup.visible = true;
-      blueprintGroup.visible = true;
-      const phaseT = t / 4;
-      
-      // Studio lighting
-      studioSpot.intensity = 80 * (1 - phaseT * 0.3);
-      ambientLight.intensity = 0.15;
-      sunLight.intensity = 0.3;
-      
-      // Wireframe rises
-      const riseT = smoothstep(Math.min(1, phaseT * 1.5));
-      wireframe.scale.set(0.15, 0.15 + riseT * 0.8, 0.15);
-      wireframe.position.y = 0.5 + riseT * 2;
-      
-      // Glow pulse
-      const pulse = 0.7 + Math.sin(t * 3) * 0.3;
-      blueprintLight.intensity = 3 * pulse * (1 - phaseT * 0.3);
-      blueprintLight.position.y = 2 + riseT * 2;
-      
-      // Fade out studio near end
-      if (phaseT > 0.85) {
-        const fadeT = (phaseT - 0.85) / 0.15;
-        studioGroup.traverse(obj => {
-          if (obj.material && obj.material.transparent !== undefined) {
-            obj.material.transparent = true;
-            obj.material.opacity = 1 - fadeT;
-          }
+            gsap.to(loaderText, { opacity: 1, duration: 1, delay: 0.2 });
         });
-        blueprintGroup.traverse(obj => {
-          if (obj.material) {
-            obj.material.opacity = (1 - fadeT) * 0.9;
-          }
-        });
-        studioSpot.intensity = 80 * (1 - fadeT);
-      }
-    } else {
-      studioGroup.visible = false;
-      blueprintGroup.visible = false;
-      // Restore lighting
-      ambientLight.intensity = 0.5;
-      sunLight.intensity = 3.5;
-    }
-    
-    // ============ PHASE 2: GROUND EMERGENCE (4-8s) ============
-    if (t >= 4 && t < 8) {
-      groundProjectionGroup.visible = true;
-      environmentGroup.visible = true;
-      const phaseT = (t - 4) / 4;
-      
-      // Fade in ground projection
-      const fadeIn = smoothstep(Math.min(1, phaseT * 2));
-      groundProjectionGroup.traverse(obj => {
-        if (obj.material) {
-          obj.material.transparent = true;
-          if (obj.material.blending === THREE.AdditiveBlending) {
-            obj.material.opacity = fadeIn * 0.85;
-          }
-        }
-      });
-      
-      // Pulse markers
-      const pulse = 0.8 + Math.sin(t * 2) * 0.2;
-      blueprintLight.intensity = 2 * pulse;
-      blueprintLight.color.set(0xff9050);
-      blueprintLight.position.set(0, 1, 0);
-      
-      // Fade out near end
-      if (phaseT > 0.8) {
-        const fadeT = (phaseT - 0.8) / 0.2;
-        groundProjectionGroup.traverse(obj => {
-          if (obj.material && obj.material.blending === THREE.AdditiveBlending) {
-            obj.material.opacity = (1 - fadeT) * 0.85;
-          }
-        });
-      }
-    } else if (t >= 8) {
-      groundProjectionGroup.visible = false;
-      blueprintLight.color.set(0x4a9eff);
-    }
-    
-    // ============ PHASE 3: STRUCTURAL RISE (8-13s) ============
-    if (t >= 8 && t < 13) {
-      structureGroup.visible = true;
-      environmentGroup.visible = true;
-      const phaseT = (t - 8) / 5;
-      
-      // Camera shake during construction
-      const shakeAmount = Math.sin(t * 15) * 0.05 * (1 - phaseT);
-      camera.position.x += shakeAmount;
-      camera.position.y += shakeAmount * 0.5;
-      
-      // Reveal floors one by one
-      floorGroups.forEach((fg, i) => {
-        const floorDelay = i / B.floors;
-        const floorT = Math.max(0, Math.min(1, (phaseT - floorDelay * 0.7) / 0.3));
-        
-        if (floorT > 0) {
-          fg.visible = true;
-          const riseOffset = (1 - smoothstep(floorT)) * 3;
-          fg.position.y = -riseOffset;
-          const scale = smoothstep(floorT);
-          fg.scale.set(scale, scale, scale);
-        } else {
-          fg.visible = false;
-        }
-      });
-      
-      // Foundation
-      const foundationT = Math.min(1, phaseT * 3);
-      foundation.scale.setScalar(smoothstep(foundationT));
-      foundation.visible = foundationT > 0;
-      
-      // Podium appears
-      if (phaseT > 0.3) {
-        podium.visible = true;
-        const podiumT = (phaseT - 0.3) / 0.3;
-        podium.scale.setScalar(smoothstep(Math.min(1, podiumT)));
-      } else {
-        podium.visible = false;
-      }
-      
-      // Crown appears near end
-      if (phaseT > 0.85) {
-        crownGroup.visible = true;
-        const crownT = (phaseT - 0.85) / 0.15;
-        crownGroup.position.y = (1 - smoothstep(crownT)) * 5;
-        crownGroup.traverse(obj => {
-          if (obj.material) {
-            obj.material.transparent = true;
-            obj.material.opacity = smoothstep(crownT);
-          }
-        });
-      } else {
-        crownGroup.visible = false;
-      }
-    }
-    
-    // ============ PHASE 4: THE FINISH (13-17s) ============
-    if (t >= 13 && t < 17) {
-      facadeGroup.visible = true;
-      environmentGroup.visible = true;
-      const phaseT = (t - 13) / 4;
-      
-      // Glass reveal from bottom to top (sweep effect)
-      const revealHeight = phaseT * totalHeight;
-      
-      facadeGroup.children.forEach(child => {
-        const childY = child.position.y;
-        if (childY < revealHeight + 3) {
-          child.visible = true;
-          const dist = revealHeight + 3 - childY;
-          const fade = Math.min(1, dist / 3);
-          if (child.material) {
-            child.material.transparent = true;
-            const baseOpacity = child.material === materials.glass ? 0.85 : 
-                                child.material === materials.glassLit ? 0.9 :
-                                child.material === materials.glassDark ? 0.9 : 1;
-            child.material.opacity = fade * baseOpacity;
-          }
-        } else {
-          child.visible = false;
-        }
-      });
-      
-      // Interior lights turn on floor by floor
-      glassPanels.forEach(panel => {
-        if (panel.userData.isLit && panel.userData.floor * B.floorHeight < revealHeight) {
-          if (panel.material !== materials.glassLit) {
-            panel.material = materials.glassLit;
-          }
-        }
-      });
-      
-      // Ensure structure is fully visible
-      floorGroups.forEach(fg => {
-        fg.visible = true;
-        fg.position.y = 0;
-        fg.scale.set(1, 1, 1);
-      });
-      foundation.visible = true;
-      foundation.scale.set(1, 1, 1);
-      podium.visible = true;
-      podium.scale.set(1, 1, 1);
-      
-      // Canopy
-      if (phaseT > 0.5) {
-        canopy.visible = true;
-        const canopyT = (phaseT - 0.5) / 0.3;
-        canopy.scale.setScalar(smoothstep(Math.min(1, canopyT)));
-      }
-      
-      // Crown fully visible
-      crownGroup.visible = true;
-      crownGroup.position.y = 0;
-      crownGroup.traverse(obj => {
-        if (obj.material) {
-          obj.material.opacity = 1;
-        }
-      });
-      
-      // Lobby glow
-      lobbyGlow.intensity = phaseT * 3;
-      
-    }
-    
-    // ============ PHASE 5: THE REVEAL (17-20s) ============
-    if (t >= 17) {
-      environmentGroup.visible = true;
-      const phaseT = (t - 17) / 3;
-      
-      // Everything fully visible
-      facadeGroup.visible = true;
-      facadeGroup.children.forEach(child => {
-        child.visible = true;
-        if (child.material) {
-          child.material.transparent = false;
-          const baseOpacity = child.material === materials.glass ? 0.85 : 
-                              child.material === materials.glassLit ? 0.9 :
-                              child.material === materials.glassDark ? 0.9 : 1;
-          child.material.opacity = baseOpacity;
-        }
-      });
-      
-      canopy.visible = true;
-      canopy.scale.set(1, 1, 1);
-      
-      // Aviation light blink
-      const blink = Math.sin(t * 4) > 0 ? 1 : 0.2;
-      aviationPointLight.intensity = blink * 2;
-      aviationLight.material.opacity = blink;
-      
-      // Lobby glow
-      lobbyGlow.intensity = 3 + Math.sin(t * 0.5) * 0.3;
-      
-      
-      // End sequence
-      if (t >= CONFIG.duration && !sequenceEnded) {
-        endSequence();
-      }
-    }
-    
-    // Update camera
-    const camState = getCameraState(t);
-    camera.position.set(...camState.pos);
-    camera.lookAt(new THREE.Vector3(...camState.look));
-    camera.fov = camState.fov;
-    camera.updateProjectionMatrix();
-    
-    // Update particles
-    const posArr = particles.geometry.attributes.position.array;
-    for (let i = 0; i < particleCount; i++) {
-      const v = particleVelocities[i];
-      posArr[i * 3] += v.x;
-      posArr[i * 3 + 1] += v.y;
-      posArr[i * 3 + 2] += v.z;
-      
-      // Reset if too high or far
-      if (posArr[i * 3 + 1] > 70) {
-        posArr[i * 3 + 1] = 0;
-        posArr[i * 3] = (Math.random() - 0.5) * 120;
-        posArr[i * 3 + 2] = (Math.random() - 0.5) * 120;
-      }
-    }
-    particles.geometry.attributes.position.needsUpdate = true;
-    
-    // Particle visibility based on phase
-    particles.material.opacity = t > 10 ? 0.14 : 0.06;
-    
-  }
-  
-  // ============================================================
-  // SEQUENCE END
-  // ============================================================
-  function endSequence() {
-    sequenceEnded = true;
-    isPlaying = false;
-    document.body.classList.add('sequence-ended');
-    
-    document.getElementById('phase-label').style.opacity = '0';
-    document.getElementById('progress-container').style.opacity = '0';
-    
-    setTimeout(() => {
-      document.getElementById('replay-btn').classList.add('visible');
-    }, 1500);
-    
-    setTimeout(() => {
-      document.getElementById('homepage').classList.add('visible');
-    }, 800);
-  }
-  
-  // ============================================================
-  // ANIMATION LOOP
-  // ============================================================
-  function animate(timestamp) {
-    requestAnimationFrame(animate);
-    
-    if (startTime === null) startTime = timestamp;
-    
-    if (isPlaying) {
-      const elapsed = (timestamp - startTime) / 1000;
-      updateTimeline(elapsed);
-    } else if (sequenceEnded) {
-      // Gentle orbit after sequence
-      const t = CONFIG.duration;
-      const camState = getCameraState(t);
-      const orbitTime = (timestamp - startTime) / 1000 - CONFIG.duration;
-      const angle = orbitTime * 0.04;
-      const radius = Math.sqrt(camState.pos[0] ** 2 + camState.pos[2] ** 2);
-      camera.position.x = Math.cos(angle) * radius;
-      camera.position.z = Math.sin(angle) * radius;
-      camera.position.y = camState.pos[1];
-      camera.lookAt(new THREE.Vector3(...camState.look));
-      camera.fov = camState.fov;
-      camera.updateProjectionMatrix();
-      
-      // Keep animating particles, trees, aviation light
-      updateTimeline(CONFIG.duration);
-    }
-    
-    renderer.render(scene, camera);
-  }
-  
-  // ============================================================
-  // EVENT HANDLERS
-  // ============================================================
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-  
-  document.getElementById('skip-btn').addEventListener('click', () => {
-    updateTimeline(CONFIG.duration);
-    startTime = performance.now() - CONFIG.duration * 1000;
-    endSequence();
-  });
-  
-  document.getElementById('replay-btn').addEventListener('click', () => {
-    sequenceEnded = false;
-    document.body.classList.remove('sequence-ended');
-    document.body.classList.remove('phase-reveal');
-    document.getElementById('homepage').classList.remove('visible');
-    document.getElementById('replay-btn').classList.remove('visible');
-    document.getElementById('phase-label').style.opacity = '1';
-    document.getElementById('progress-container').style.opacity = '1';
-    
-    facadeGroup.visible = false;
-    environmentGroup.visible = false;
-    groundProjectionGroup.visible = false;
-    structureGroup.visible = false;
-    crownGroup.visible = false;
-    podium.visible = false;
-    canopy.visible = false;
-    studioGroup.visible = true;
-    blueprintGroup.visible = true;
-    floorGroups.forEach(fg => {
-      fg.visible = false;
-      fg.position.y = 0;
-      fg.scale.set(1, 1, 1);
-    });
-    facadeGroup.children.forEach(child => {
-      child.visible = false;
-    });
-    
-    // Reset glass materials
-    glassPanels.forEach(panel => {
-      if (panel.userData.isLit) {
-        panel.material = materials.glass;
-      }
-    });
-    
-    wireframe.scale.set(0.15, 0.15, 0.15);
-    wireframe.position.y = 0.5;
-    
-    envMapRendered = false;
-    
-    startTime = performance.now();
-    isPlaying = true;
-  });
-  
-  // ============================================================
-  // INITIALIZATION
-  // ============================================================
-  function init() {
-    setTimeout(() => {
-      document.getElementById('loader').classList.add('hidden');
-      setTimeout(() => {
-        document.getElementById('loader').style.display = 'none';
-        startTime = performance.now();
-        isPlaying = true;
-      }, 1000);
-    }, 1500);
-    
-    animate(performance.now());
-  }
-  
-  init();
-  
-})();
-</script>
 
+        // Cinematic Scroll Logic
+        function initCinematicScroll() {
+            // Check for reduced motion preference
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (prefersReducedMotion) return;
+
+            const tl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: "#cinematic-film",
+                    start: "top top",
+                    end: "bottom bottom",
+                    scrub: 1,
+                    pin: ".sticky-container",
+                    anticipatePin: 1,
+                    onUpdate: (self) => {
+                        // Update progress bar
+                        document.getElementById('film-progress').style.width = `${self.progress * 100}%`;
+                    }
+                }
+            });
+
+            // Scene 1: 0 - 0.1 (The Problem)
+            tl.to("#layer-1 img", { scale: 1.1, filter: "grayscale(80%) brightness(0.7)", duration: 0.1, ease: "none" })
+              .to("#text-1 .word-reveal", { y: 0, duration: 0.05, stagger: 0.02, ease: "power2.out" }, 0)
+              .to("#text-1", { opacity: 0, duration: 0.05 }, 0.08);
+
+            // Scene 2: 0.1 - 0.2 (Consultation)
+            tl.to("#layer-2", { opacity: 1, duration: 0.05, ease: "none" })
+              .to("#layer-2 img", { scale: 1.1, duration: 0.1, ease: "none" }, 0.1)
+              .to("#text-2", { opacity: 1, duration: 0.05 }, 0.1)
+              .to("#text-2 .word-reveal", { y: 0, duration: 0.05, stagger: 0.02, ease: "power2.out" }, 0.12)
+              .to("#text-2", { opacity: 0, duration: 0.05 }, 0.18);
+
+            // Scene 3: 0.2 - 0.45 (Transformation)
+            tl.to("#layer-3", { opacity: 1, clipPath: "circle(150% at 50% 50%)", duration: 0.15, ease: "power2.inOut" }, 0.2)
+              .to("#layer-3 img", { scale: 1.15, duration: 0.25, ease: "none" }, 0.2)
+              .to("#text-3", { opacity: 1, duration: 0.05 }, 0.25)
+              // Text morph simulation
+              .to("#transform-text", { innerText: "Paint.", duration: 0.05, snap: { innerText: 1 } }, 0.3)
+              .to("#transform-text", { innerText: "Design.", duration: 0.05, snap: { innerText: 1 } }, 0.35)
+              .to("#transform-text", { innerText: "Transform.", duration: 0.05, snap: { innerText: 1 } }, 0.4)
+              .to("#text-3", { opacity: 0, duration: 0.05 }, 0.43);
+
+            // Scene 4: 0.45 - 0.55 (The Art)
+            tl.to("#layer-4", { opacity: 1, duration: 0.08, ease: "none" }, 0.45)
+              .to("#layer-4 img", { scale: 1.1, duration: 0.1, ease: "none" }, 0.45)
+              .to("#text-4", { opacity: 1, duration: 0.08 }, 0.48)
+              .to("#text-4", { opacity: 0, duration: 0.05 }, 0.53);
+
+            // Scene 5: 0.55 - 0.65 (The Reveal)
+            tl.to("#layer-5", { opacity: 1, duration: 0.08, ease: "none" }, 0.55)
+              .to("#layer-5 img", { scale: 1.1, duration: 0.1, ease: "none" }, 0.55)
+              .to("#text-5", { opacity: 1, duration: 0.08 }, 0.58)
+              .to("#text-5", { opacity: 0, duration: 0.05 }, 0.63);
+
+            // Scene 6: 0.65 - 0.90 (Space Tour / Services)
+            const services = [
+                { num: "01 / PAINTING & WALL FINISHES", title: "Painting that changes how a room feels.", desc: "Premium interior/exterior painting, feature walls, and bespoke texture finishes." },
+                { num: "02 / HOME IMPROVEMENT", title: "Practical fixes. Beautiful results.", desc: "Repairs, tiling, POP/ceiling, flooring, lighting, and neat fittings." },
+                { num: "03 / INTERIOR STYLING", title: "A living room, styled to live in.", desc: "Furniture arrangement, curtains, decor curation, and colour consultation." },
+                { num: "04 / OFFICE TRANSFORMATION", title: "An office your clients will remember.", desc: "Reception design, workspace optimization, branding walls, and lighting." },
+                { num: "05 / ART & MURALS", title: "Original art, made for your wall.", desc: "Canvas paintings, large-scale murals, and custom commissions." },
+                { num: "06 / FULL SPACE MAKEOVER", title: "From problem space to proud space.", desc: "Complete end-to-end home or office renovation consultation to finish." }
+            ];
+
+            services.forEach((svc, i) => {
+                const start = 0.65 + (i * 0.04);
+                const end = start + 0.03;
+                
+                tl.call(() => {
+                    document.getElementById('service-number').textContent = svc.num;
+                    document.getElementById('service-title').textContent = svc.title;
+                    document.getElementById('service-desc').textContent = svc.desc;
+                    document.getElementById('chapter-caption').textContent = svc.num;
+                }, null, start)
+                .to("#text-6", { opacity: 1, y: 0, duration: 0.02 }, start)
+                .to("#text-6", { opacity: 0, y: -20, duration: 0.02 }, end);
+            });
+
+            // Scene 7: 0.90 - 1.0 (Finale)
+            tl.to("#layer-7", { opacity: 1, duration: 0.08, ease: "none" }, 0.9)
+              .to("#layer-7 img", { scale: 1.05, duration: 0.1, ease: "none" }, 0.9)
+              .to("#text-7", { opacity: 1, y: 0, duration: 0.08 }, 0.92);
+
+            // Update chapter caption dynamically
+            tl.call(() => { document.getElementById('chapter-caption').textContent = "01 / THE SPACE"; }, null, 0);
+            tl.call(() => { document.getElementById('chapter-caption').textContent = "02 / THE CONSULTATION"; }, null, 0.1);
+            tl.call(() => { document.getElementById('chapter-caption').textContent = "03 / THE TRANSFORMATION"; }, null, 0.2);
+            tl.call(() => { document.getElementById('chapter-caption').textContent = "04 / THE ART"; }, null, 0.45);
+            tl.call(() => { document.getElementById('chapter-caption').textContent = "05 / THE REVEAL"; }, null, 0.55);
+            tl.call(() => { document.getElementById('chapter-caption').textContent = "07 / THE FINALE"; }, null, 0.9);
+        }
+
+        // Manifesto Word-by-Word Reveal
+        gsap.utils.toArray('.manifesto-text').forEach(text => {
+            // Simple split text simulation for word reveal
+            const words = text.textContent.split(' ');
+            text.innerHTML = words.map(word => `<span class="inline-block overflow-hidden mr-[0.3em]"><span class="inline-block translate-y-full manifesto-word">${word}</span></span>`).join('');
+            
+            gsap.to(".manifesto-word", {
+                y: 0,
+                duration: 0.8,
+                stagger: 0.05,
+                ease: "power3.out",
+                scrollTrigger: {
+                    trigger: text,
+                    start: "top 80%",
+                }
+            });
+        });
+
+        // Before/After Slider Logic
+        document.querySelectorAll('.ba-container').forEach(container => {
+            const beforeImg = container.querySelector('.ba-image-before');
+            const handle = container.querySelector('.ba-handle');
+            let isDragging = false;
+
+            const updateSlider = (x) => {
+                const rect = container.getBoundingClientRect();
+                let percentage = ((x - rect.left) / rect.width) * 100;
+                percentage = Math.max(0, Math.min(100, percentage));
+                
+                beforeImg.style.clipPath = `inset(0 ${100 - percentage}% 0 0)`;
+                handle.style.left = `${percentage}%`;
+            };
+
+            container.addEventListener('mousedown', () => isDragging = true);
+            window.addEventListener('mouseup', () => isDragging = false);
+            container.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                updateSlider(e.clientX);
+            });
+
+            // Touch support
+            container.addEventListener('touchstart', () => isDragging = true);
+            window.addEventListener('touchend', () => isDragging = false);
+            container.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                updateSlider(e.touches[0].clientX);
+            });
+        });
+
+        // Mobile Menu Toggle
+        const menuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        const mobileLinks = document.querySelectorAll('.mobile-link');
+        let isMenuOpen = false;
+
+        menuBtn.addEventListener('click', () => {
+            isMenuOpen = !isMenuOpen;
+            if (isMenuOpen) {
+                mobileMenu.classList.remove('translate-x-full');
+            } else {
+                mobileMenu.classList.add('translate-x-full');
+            }
+        });
+
+        mobileLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                isMenuOpen = false;
+                mobileMenu.classList.add('translate-x-full');
+            });
+        });
+
+        // Nav background adaptation on scroll
+        window.addEventListener('scroll', () => {
+            const nav = document.getElementById('main-nav');
+            if (window.scrollY > 100) {
+                nav.classList.add('bg-charcoal/90');
+                nav.classList.remove('bg-charcoal/30');
+            } else {
+                nav.classList.remove('bg-charcoal/90');
+                nav.classList.add('bg-charcoal/30');
+            }
+        }, { passive: true });
+
+    </script>
 </body>
 </html>
