@@ -102,22 +102,42 @@ const blue=mat(0x2449cf,.27,.12),gold=mat(0xc5a06a,.28,.72),white=mat(0xe7e2d7,.
 function add(geo,material,parent,x,y,z){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function box(parent,w,h,d,m,x,y,z){return add(new THREE.BoxGeometry(w,h,d),m,parent,x,y,z)}
 function cloudMaterial(){
-return new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uAlpha:{value:1}},vertexShader:'varying vec3 vP; varying vec3 vN; void main(){vP=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform float uTime; uniform float uAlpha; varying vec3 vP; varying vec3 vN; float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);} void main(){float n=noise(vP*2.1+vec3(uTime*.018,0.,0.));float n2=noise(vP*4.8);float edge=smoothstep(-.65,.55,n*.72+n2*.28);float light=.76+.24*max(dot(normalize(vN),normalize(vec3(-.4,.8,.5))),0.);float a=edge*uAlpha*smoothstep(-.95,.1,vN.y);if(a<.08)discard;gl_FragColor=vec4(vec3(.91,.95,.98)*light,a*.94);}'});
+ const vertex=`varying vec3 vP; varying vec3 vN; varying vec3 vWorld; void main(){vP=position;vN=normalize(normalMatrix*normal);vec4 wp=modelMatrix*vec4(position,1.0);vWorld=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`;
+ const fragment=`uniform float uTime; uniform float uAlpha; varying vec3 vP; varying vec3 vN; varying vec3 vWorld;
+ float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+ float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+ float fbm(vec3 p){float v=0.0;float a=.53;for(int i=0;i<5;i++){v+=noise(p)*a;p=p*2.03+vec3(13.1,7.7,5.3);a*=.5;}return v;}
+ void main(){vec3 p=vP*vec3(1.35,2.0,1.45)+vec3(uTime*.012,0.0,0.0);float broad=fbm(p*1.15);float fine=fbm(p*3.1+vec3(2.4,0.0,1.7));float density=smoothstep(.34,.72,broad*.72+fine*.28);float edge=smoothstep(.015,.58,density);float rim=pow(1.0-max(dot(normalize(vN),normalize(vec3(-.48,.78,.4))),0.0),2.2);float sun=max(dot(normalize(vN),normalize(vec3(-.55,.68,.5))),0.0);vec3 shadow=vec3(.39,.49,.60);vec3 silver=vec3(.82,.88,.93);vec3 warm=vec3(1.0,.91,.78);vec3 col=mix(shadow,silver,.38+sun*.52)+warm*pow(sun,5.0)*.18+silver*rim*.18;float alpha=edge*uAlpha*smoothstep(-.9,.12,vN.y)*.96;if(alpha<.055)discard;gl_FragColor=vec4(col,alpha);}`;
+ return new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uAlpha:{value:1}},vertexShader:vertex,fragmentShader:fragment});
 }
 const cloud=new THREE.Group();scene.add(cloud);const cloudMat=cloudMaterial();
 const puffData=[[-2.8,0,0,2.7,1.2,1.7],[-1.1,.45,.1,3.1,1.5,2],[1.6,.15,-.1,3.2,1.35,1.8],[3.3,-.1,.1,2.2,1.1,1.6],[-.1,.95,-.15,2.6,1.7,1.9],[-3.6,-.25,-.1,1.7,.8,1.3],[3.9,-.35,.2,1.5,.8,1.2],[.1,-.5,.15,3.6,.8,1.7]];
 puffData.forEach((d,i)=>{const p=add(new THREE.SphereGeometry(1,40,28),cloudMat,cloud,d[0],d[1],d[2]);p.scale.set(d[3],d[4],d[5]);});
 cloud.position.set(-2,12.4,0);
 const bucket=new THREE.Group();cloud.add(bucket);bucket.position.set(.15,1.35,.1);
-const bucketBody=add(new THREE.CylinderGeometry(.83,1.02,1.85,64,1,true),mat(0x24384a,.32,.65,{side:THREE.DoubleSide}),bucket,0,0,0);
-add(new THREE.CylinderGeometry(.84,.84,.07,64),mat(0x182b3b,.3,.65),bucket,0,-.92,0);
-const paintInside=add(new THREE.CylinderGeometry(.78,.78,.05,64),blue,bucket,0,.7,0);
-const ring=add(new THREE.TorusGeometry(.91,.065,12,64),gold,bucket,0,.91,0);ring.rotation.x=Math.PI/2;
-const ring2=add(new THREE.TorusGeometry(.99,.045,10,64),gold,bucket,0,-.78,0);ring2.rotation.x=Math.PI/2;
-const label=add(new THREE.CylinderGeometry(.9,.9,.55,64,1,true),mat(0x2e5dd4,.38,.3,{side:THREE.DoubleSide}),bucket,0,-.03,0);
-const labelText=add(new THREE.TorusGeometry(.55,.018,8,48),mat(0xf0d39c,.35,.3),bucket,0,.04,.0);labelText.rotation.x=Math.PI/2;
-const handle=new THREE.Group();bucket.add(handle);const handleCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.92,.6,0),new THREE.Vector3(-1.05,1.65,0),new THREE.Vector3(0,2.08,0),new THREE.Vector3(1.05,1.65,0),new THREE.Vector3(.92,.6,0)]);add(new THREE.TubeGeometry(handleCurve,48,.035,10,false),gold,handle,0,0,0);
-const lid=new THREE.Group();scene.add(lid);add(new THREE.CylinderGeometry(1.08,1.08,.15,64),gold,lid,0,0,0);add(new THREE.TorusGeometry(1.02,.045,10,64),mat(0xeff0ed,.28,.6),lid,0,.08,0).rotation.x=Math.PI/2;lid.position.set(-2,16.55,.15);
+const steel=mat(0x87949c,.24,.88,{metalness:.88});
+const steelDark=mat(0x3e4d58,.32,.82),steelBright=mat(0xc6d0d4,.2,.9),paintBlue=mat(0x1947c7,.19,.28,{metalness:.24});
+const bucketProfile=[new THREE.Vector2(.70,-.91),new THREE.Vector2(.76,-.88),new THREE.Vector2(.79,-.78),new THREE.Vector2(.84,-.2),new THREE.Vector2(.90,.55),new THREE.Vector2(.96,.88),new THREE.Vector2(.94,.91)];
+const bucketBody=add(new THREE.LatheGeometry(bucketProfile,96),steel,bucket,0,0,0);
+const innerWall=add(new THREE.LatheGeometry([new THREE.Vector2(.73,-.72),new THREE.Vector2(.77,-.2),new THREE.Vector2(.82,.52),new THREE.Vector2(.86,.83)],48),steelDark,bucket,0,0,0);
+add(new THREE.CylinderGeometry(.73,.73,.075,96),steelDark,bucket,0,-.88,0);
+const baseFoot=add(new THREE.TorusGeometry(.77,.055,14,96),steelBright,bucket,0,-.82,0);baseFoot.rotation.x=Math.PI/2;
+const rim=add(new THREE.TorusGeometry(.94,.075,18,96),steelBright,bucket,0,.89,0);rim.rotation.x=Math.PI/2;
+const rimShadow=add(new THREE.TorusGeometry(.865,.025,10,96),steelDark,bucket,0,.82,0);rimShadow.rotation.x=Math.PI/2;
+for(let j=0;j<3;j++){const y=-.62+j*.63;const r=.79+(y+.7)*.09;const band=add(new THREE.TorusGeometry(r,.018,8,96),steelBright,bucket,0,y,0);band.rotation.x=Math.PI/2;}
+const paintInside=add(new THREE.CylinderGeometry(.79,.79,.045,96),paintBlue,bucket,0,.68,0);
+const paintSheen=add(new THREE.CircleGeometry(.68,64),mat(0x6d94ff,.16,.18,{transparent:true,opacity:.48}),bucket,0,.706,0);paintSheen.rotation.x=-Math.PI/2;
+const label=add(new THREE.CylinderGeometry(.914,.914,.57,96,1,true),mat(0x1747ba,.3,.34,{side:THREE.DoubleSide}),bucket,0,-.02,0);
+const labelTop=add(new THREE.TorusGeometry(.91,.012,8,96),steelBright,bucket,0,.27,0);labelTop.rotation.x=Math.PI/2;
+const labelBottom=add(new THREE.TorusGeometry(.91,.012,8,96),steelBright,bucket,0,-.31,0);labelBottom.rotation.x=Math.PI/2;
+const labelStripe=add(new THREE.CylinderGeometry(.916,.916,.055,96,1,true),mat(0xe5c58b,.26,.62,{side:THREE.DoubleSide}),bucket,0,-.02,0);
+const badgePlate=add(new THREE.BoxGeometry(.68,.25,.025),mat(0xd9e2e5,.26,.55),bucket,0,-.015,.91);
+for(const x of [-.3,.3]){const rivet=add(new THREE.SphereGeometry(.035,16,12),steelBright,bucket,x,.25,.88);rivet.scale.set(1,.8,.35);}
+const handle=new THREE.Group();bucket.add(handle);
+const handleCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.91,.62,0),new THREE.Vector3(-1.08,1.02,0),new THREE.Vector3(-1.04,1.62,0),new THREE.Vector3(-.68,1.94,0),new THREE.Vector3(0,2.02,0),new THREE.Vector3(.68,1.94,0),new THREE.Vector3(1.04,1.62,0),new THREE.Vector3(1.08,1.02,0),new THREE.Vector3(.91,.62,0)]);
+add(new THREE.TubeGeometry(handleCurve,96,.045,12,false),steelBright,handle,0,0,0);
+for(const x of [-.91,.91]){const lug=add(new THREE.SphereGeometry(.105,20,16),steelDark,bucket,x,.61,.02);lug.scale.set(1,.8,.55);const pin=add(new THREE.CylinderGeometry(.065,.065,.035,24),steelBright,bucket,x,.61,.09);pin.rotation.x=Math.PI/2;}
+const grip=add(new THREE.TorusGeometry(.18,.052,10,32),mat(0x243b4a,.48,.12),handle,0,2.015,0);grip.scale.set(2.2,.62,1);const lid=new THREE.Group();scene.add(lid);add(new THREE.CylinderGeometry(1.08,1.08,.15,64),gold,lid,0,0,0);add(new THREE.TorusGeometry(1.02,.045,10,64),mat(0xeff0ed,.28,.6),lid,0,.08,0).rotation.x=Math.PI/2;lid.position.set(-2,16.55,.15);
 const hinge=new THREE.Group();lid.add(hinge);hinge.position.set(-.8,0,0);
 const pivot=new THREE.Group();scene.add(pivot);pivot.position.set(-2,14.95,0);pivot.add(bucket);
 const bucketRest=bucket.position.clone();bucket.position.set(0,0,0);
