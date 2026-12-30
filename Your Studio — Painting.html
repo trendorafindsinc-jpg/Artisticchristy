@@ -2,145 +2,174 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Your Studio — Painting</title>
-<meta name="claude:search" content="A scroll-driven 3D website for a painting business. Scrolling opens a paint bucket, tips it over and pours blue paint down a grey house until it is fully painted. Sections for services, about and quotes follow.">
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b9c9d7">
+<title>Artistichristy — Colour that transforms spaces</title>
+<meta name="description" content="Artistichristy transforms homes and workspaces with thoughtful painting, finishing and home improvement.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#e9e6e1;--ink:#14182b;--soft:#4b5066;--paint:#1f3fd1;--sun:#f2b632;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121629;--ink:#f1eee8;--soft:#b4b8cc;--paint:#3f62f0;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#121629;--ink:#f1eee8;--soft:#b4b8cc;--paint:#3f62f0;color-scheme:dark}
-*{box-sizing:border-box;margin:0}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{background:var(--bg);color:var(--ink);font:400 16px/1.6 Manrope,system-ui,sans-serif}
-h1,h2,h3{font-family:"Bodoni Moda",Didot,Georgia,serif;font-weight:500;line-height:1.08}
-h1,h2{font-size:clamp(2rem,7vw,4rem)}
-#story{height:650vh;position:relative}
-#stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
-canvas{display:block;width:100%;height:100%}
-.brand{position:absolute;top:18px;left:20px;font:500 1.15rem "Bodoni Moda",serif}
-.cap{position:absolute;left:20px;right:20px;bottom:6vh;max-width:30rem;opacity:0;transition:opacity .4s;pointer-events:none}
-.cap p{color:var(--soft);margin-top:8px}
-.cap.on{opacity:1}
-.wrap{max-width:860px;margin:auto;padding:96px 22px}
-.wrap>p{color:var(--soft);max-width:36rem;margin-top:16px}
-.row{display:grid;grid-template-columns:48px 1fr;gap:18px;padding:28px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
-.row i{width:48px;height:48px;border-radius:50% 50% 50% 8px}
-.row h3{font-size:1.5rem}.row p{color:var(--soft)}
-#quote{background:#1f3fd1;color:#fff}
-#quote p{color:#e3e8ff}
-a.btn{display:inline-block;margin-top:28px;padding:14px 28px;border-radius:40px;background:var(--sun);color:#14182b;font-weight:600;text-decoration:none}
-a.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+:root{--ink:#182330;--muted:#63717d;--paper:#f5f3ee;--blue:#244ed8;--gold:#e7b65a;--line:rgba(24,35,48,.14)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.65 "DM Sans",sans-serif}a{color:inherit}button,a{-webkit-tap-highlight-color:transparent}
+#story{height:720vh;position:relative;background:#a9bdcf}
+#stage{height:100svh;min-height:540px;position:sticky;top:0;overflow:hidden;background:linear-gradient(180deg,#7898b5 0%,#b8c9d5 48%,#e6ded0 100%)}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sky-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.23;mix-blend-mode:screen;pointer-events:none}
+#shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(13,25,39,.28),transparent 56%),linear-gradient(0deg,rgba(15,28,42,.26),transparent 35%)}
+.topbar{position:absolute;z-index:5;top:max(20px,env(safe-area-inset-top));left:clamp(20px,5vw,72px);right:clamp(20px,5vw,72px);display:flex;align-items:center;justify-content:space-between;color:#fff;text-shadow:0 1px 14px #24384b}
+.wordmark{font:600 1.2rem "Playfair Display",serif;letter-spacing:.03em}.wordmark span{color:#f2cb83}.toplink{text-decoration:none;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;border-bottom:1px solid rgba(255,255,255,.6);padding:6px 0}
+.caption{position:absolute;z-index:4;top:50%;transform:translateY(-50%);width:min(31vw,390px);padding:clamp(18px,2.4vw,34px);color:#fff;opacity:0;transition:opacity .55s ease,transform .65s ease;pointer-events:none;text-shadow:0 2px 20px rgba(15,29,44,.25)}
+.caption.left{left:clamp(18px,5vw,76px);text-align:left}.caption.right{right:clamp(18px,5vw,76px);text-align:right}
+.caption.active{opacity:1;transform:translateY(-50%)}
+.eyebrow{font-size:.65rem;letter-spacing:.22em;text-transform:uppercase;color:#f5d394;font-weight:700}
+.caption h1,.caption h2{font:500 clamp(2rem,4.1vw,4.6rem)/1.04 "Playfair Display",serif;margin:13px 0 12px;letter-spacing:-.035em}
+.caption p{font-size:clamp(.82rem,1.1vw,1rem);max-width:29rem;color:rgba(255,255,255,.88);margin:0;line-height:1.7}
+.caption.right p{margin-left:auto}
+.scrollhint{position:absolute;z-index:4;bottom:max(23px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;display:flex;align-items:center;gap:12px;white-space:nowrap}
+.scrollhint:before{content:"";height:1px;width:36px;background:#fff;opacity:.7}
+#progress{position:absolute;z-index:5;bottom:0;left:0;height:2px;width:0;background:#f0c477}
+.content{max-width:1160px;margin:auto;padding:clamp(76px,10vw,142px) clamp(22px,6vw,82px)}
+.kicker{color:#8a6a35;font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;font-weight:700}
+h2.section-title{font:500 clamp(2.4rem,5.5vw,5rem)/1.08 "Playfair Display",serif;letter-spacing:-.04em;margin:13px 0 18px;max-width:760px}
+.intro{max-width:570px;color:var(--muted);font-size:1rem}
+.services{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:54px}
+.service{padding:30px 26px 32px;background:#fff;border:1px solid var(--line);min-height:240px;position:relative;overflow:hidden}
+.service:before{content:"";position:absolute;width:100px;height:100px;border-radius:50%;right:-34px;top:-38px;background:linear-gradient(135deg,#d8e2ed,#f0d9b0);opacity:.8}
+.service small{color:#9a783f;letter-spacing:.14em}.service h3{font:500 1.55rem "Playfair Display",serif;margin:38px 0 9px}.service p{color:var(--muted);font-size:.88rem;margin:0}
+#about{background:#e9e6df}.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:8vw;align-items:center}
+.about-art{min-height:430px;background:linear-gradient(145deg,#1e3652,#7794a9 56%,#d5b57e);position:relative;overflow:hidden}
+.about-art:before{content:"";position:absolute;width:75%;height:72%;left:13%;bottom:-8%;background:linear-gradient(130deg,#e6dfd0,#aab5bd);clip-path:polygon(0 25%,50% 0,100% 25%,100% 100%,0 100%);box-shadow:0 20px 50px #172c44}
+.about-art:after{content:"";position:absolute;left:37%;bottom:0;width:26%;height:42%;background:repeating-linear-gradient(90deg,#334d68 0 3px,#c9d0d0 3px 45px);opacity:.8}
+.about-copy p{color:var(--muted)}
+.quote{background:#1b2c40;color:#fff}.quote .content{padding-top:100px;padding-bottom:100px}.quote p{color:#c4ced8;max-width:550px}
+.cta{display:inline-flex;align-items:center;gap:14px;margin-top:26px;padding:15px 24px;background:#e8bd70;color:#172637;text-decoration:none;font-weight:700;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+footer{background:#122131;color:#c1ccd5;padding:24px clamp(22px,6vw,82px);display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;font-size:.75rem}
+@media(max-width:760px){
+ #story{height:620vh}#stage{min-height:520px}
+ .caption{top:auto;bottom:12%;transform:translateY(12px);width:min(78vw,390px);padding:17px 19px;background:linear-gradient(110deg,rgba(17,32,48,.68),rgba(17,32,48,.08));backdrop-filter:blur(3px)}
+ .caption.left{left:15px;right:auto;text-align:left}.caption.right{right:15px;left:auto;text-align:right}
+ .caption.active{transform:translateY(0)}.caption h1,.caption h2{font-size:clamp(2rem,9vw,3.15rem)}
+ .caption p{font-size:.8rem}.scrollhint{bottom:24px}
+ .services{grid-template-columns:1fr;gap:12px}.service{min-height:190px}.service h3{margin-top:22px}
+ .about-grid{grid-template-columns:1fr;gap:34px}.about-art{min-height:300px}
+ .topbar{left:18px;right:18px}.toplink{font-size:.62rem}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.caption{transition:none}}
 </style>
 </head>
 <body>
-<section id="story">
+<section id="story" aria-label="A cinematic 3D painting story">
  <div id="stage">
-  <canvas id="c" role="img" aria-label="A paint bucket opens, tips over and paints a house"></canvas>
-  <div class="brand">Your Studio</div>
-  <div class="cap on"><h1>Every great wall starts sealed.</h1><p>Scroll to open the bucket.</p></div>
-  <div class="cap"><h2>Lid off.</h2><p>Colour chosen with you, mixed for your walls.</p></div>
-  <div class="cap"><h2>Then we pour ourselves in.</h2></div>
-  <div class="cap"><h2>Grey walls, meet colour.</h2></div>
-  <div class="cap"><h2>A home worth coming back to.</h2><p>Keep scrolling to see what we do.</p></div>
+  <img id="sky-photo" src="https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=2200&q=85" alt="" aria-hidden="true">
+  <canvas id="scene" aria-label="Three-dimensional paint bucket on a cloud pouring blue paint onto a house"></canvas><div id="shade"></div>
+  <header class="topbar"><a class="wordmark" href="#story" style="text-decoration:none">artistichristy<span>.</span></a><a class="toplink" href="#contact">Start a project&nbsp; ↗</a></header>
+  <div class="caption left active"><span class="eyebrow">01 / A fresh beginning</span><h1>Every space has a story.</h1><p>Sometimes, all it needs is a new point of view. Scroll to see the transformation.</p></div>
+  <div class="caption right"><span class="eyebrow">02 / The preparation</span><h2>Good work begins before the first drop.</h2><p>Careful preparation. The right finish. Attention to every surface.</p></div>
+  <div class="caption left"><span class="eyebrow">03 / The colour</span><h2>Let the colour fall.</h2><p>A considered palette changes the feeling of a place, one detail at a time.</p></div>
+  <div class="caption right"><span class="eyebrow">04 / The transformation</span><h2>Watch a home come alive.</h2><p>From tired surfaces to a finish that feels entirely new.</p></div>
+  <div class="caption left"><span class="eyebrow">05 / The reveal</span><h2>Made to feel like yours.</h2><p>Painting and practical improvements, brought together with care.</p></div>
+  <div class="scrollhint">Scroll to transform</div><div id="progress"></div>
  </div>
 </section>
-<section class="wrap">
- <h2>What we paint</h2>
- <div class="row"><i style="background:#1f3fd1"></i><div><h3>Exteriors</h3><p>Surface repair, priming and weather-resistant coats that hold their colour.</p></div></div>
- <div class="row"><i style="background:#f2b632"></i><div><h3>Interiors</h3><p>Clean edges, smooth finishes and furniture protected before we begin.</p></div></div>
- <div class="row"><i style="background:#c6426e"></i><div><h3>Feature walls and murals</h3><p>Hand-finished textures and artwork designed around your room.</p></div></div>
+<section class="content" id="services">
+ <span class="kicker">What we do</span><h2 class="section-title">Thoughtful finishes. Better spaces.</h2><p class="intro">From a fresh coat of paint to a more considered home improvement, every project starts with understanding how you want your space to look and work.</p>
+ <div class="services">
+  <article class="service"><small>01 / EXTERIOR</small><h3>Exterior painting</h3><p>Careful surface preparation and durable finishes that give your property a confident first impression.</p></article>
+  <article class="service"><small>02 / INTERIOR</small><h3>Interior painting</h3><p>Clean lines, balanced colour and a finish that makes the room feel right.</p></article>
+  <article class="service"><small>03 / IMPROVEMENT</small><h3>Home improvement</h3><p>Practical upgrades that improve the appearance, function and overall feel of your space.</p></article>
+ </div>
 </section>
-<section class="wrap">
- <h2>About the painter</h2>
- <p>This is where your story goes: your name, how long you’ve been painting, where you work and what you care about on every job.</p>
-</section>
-<section id="quote"><div class="wrap">
- <h2>Tell us about your wall.</h2>
- <p>Send a photo and rough size, and we’ll reply with a quote.</p>
- <a class="btn" href="mailto:hello@example.com">Email for a quote</a>
-</div></section>
+<section id="about"><div class="content about-grid"><div class="about-art" role="img" aria-label="Architectural illustration of a refreshed modern home"></div><div class="about-copy"><span class="kicker">A little about us</span><h2 class="section-title">More than a new coat of paint.</h2><p>Artistichristy is an artist and home improvement consultant focused on making homes, offices and everyday spaces look better and work better.</p><p>We believe the details matter: the preparation, the choice of finish and the way the final space feels when everything comes together.</p></div></div></section>
+<section class="quote" id="contact"><div class="content"><span class="kicker" style="color:#e8bd70">Your next chapter</span><h2 class="section-title">Let’s make your space feel new.</h2><p>Tell us what you have in mind. Share a photo of the space and a little about the work you need.</p><a class="cta" href="https://wa.me/2347042592598" target="_blank" rel="noopener">Discuss your project&nbsp; ↗</a></div></section>
+<footer><span>© <span id="year"></span> Artistichristy</span><span>Artist &amp; Home Improvement Consultant · 07042592598</span></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
-const caps=[...document.querySelectorAll('.cap')],story=document.getElementById('story'),cv=document.getElementById('c');
-let R;
-try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}catch(e){story.style.height='auto';return}
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.localClippingEnabled=true;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(38,1,.1,200),V=THREE.Vector3;
-S.add(new THREE.HemisphereLight(0xffffff,0x555a70,.75));
-const sun=new THREE.DirectionalLight(0xfff1dc,.8);sun.position.set(7,18,10);sun.castShadow=true;
-Object.assign(sun.shadow.camera,{left:-12,right:12,top:18,bottom:-6});sun.shadow.mapSize.set(1024,1024);S.add(sun);
-const M=(color,o={})=>new THREE.MeshStandardMaterial(Object.assign({color,roughness:.55},o));
-function mesh(g,m,x=0,y=0,z=0,p=S){const e=new THREE.Mesh(g,m);e.position.set(x,y,z);e.castShadow=e.receiveShadow=true;p.add(e);return e}
-const box=(w,h,d,m,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,p);
-const cyl=(a,b,h,m,x,y,z,p,open)=>mesh(new THREE.CylinderGeometry(a,b,h,48,1,open),m,x,y,z,p);
-const BLUE=0x2446dd,steel=M(0xc9ced8,{metalness:.7,roughness:.3,side:THREE.DoubleSide}),paint=M(BLUE,{roughness:.18});
-
-// scaffold plank and bucket; the pivot is the bottom edge it tips over
-box(4.4,.22,2.6,M(0x9a6a43),-4,10.88,0);
-[-5.8,-3].forEach(x=>cyl(.07,.07,22,steel,x,0,-1.1));
-const pivot=new THREE.Group();pivot.position.set(-1.9,11,0);S.add(pivot);
-const B=new THREE.Group();B.position.x=-1;pivot.add(B);
-cyl(1,.86,2,steel,0,1,0,B,true);cyl(.86,.86,.06,steel,0,.04,0,B);
-[.12,1.55,2].forEach(y=>{const r=mesh(new THREE.TorusGeometry(.87+y*.07,.045,8,48),steel,0,y,0,B);r.rotation.x=Math.PI/2});
-cyl(.985,.95,.9,M(BLUE),0,.98,0,B,true);
-const surface=cyl(.965,.965,.04,paint,0,1.82,0,B);
-const handle=mesh(new THREE.TorusGeometry(1.03,.035,8,48,Math.PI),steel,0,1.6,0,B);handle.rotation.x=1.9;
-const lid=new THREE.Group();S.add(lid);
-cyl(1.07,1.07,.14,steel,0,0,0,lid);cyl(.72,.72,.08,steel,0,.09,0,lid);cyl(.45,.45,.04,M(BLUE),0,.15,0,lid);
-
-// house: a grey copy below the paint line, a finished copy above it
-const up=new THREE.Plane(new V(0,1,0),-6),down=new THREE.Plane(new V(0,-1,0),6);
-function house(done){
- const pl=[done?up:down],m=c=>M(done?c:0x8d8c8a,{clippingPlanes:pl,clipShadows:true,roughness:done?.5:.95});
- const wall=m(BLUE),trim=m(0xf6f1e6),wood=m(0xb5713c),g=new THREE.Group();S.add(g);
- box(5,4.6,3.6,wall,0,2.3,0,g);box(5.4,.3,4,trim,0,4.75,0,g);
- box(2.6,2.7,3,m(0xf2b632),3.7,1.35,.1,g);box(2.9,.22,3.3,trim,3.75,2.8,.1,g);
- const glass=M(done?0xffd98a:0x3c3f46,{clippingPlanes:pl,emissive:done?0x9a6418:0});
- [[-1.5,3.4],[0,3.4],[1.5,3.4],[-1.5,1.4],[1.5,1.4],[3.7,1.4]].forEach(([x,y])=>{const z=x>2.5?1.62:1.82;
-  box(1,1.2,.08,trim,x,y,z,g);box(.82,1.02,.1,glass,x,y,z+.02,g);box(.06,1.02,.12,trim,x,y,z+.03,g);box(1.15,.1,.25,trim,x,y-.65,z+.05,g)});
- box(.95,1.9,.12,wood,0,.95,1.83,g);box(1.6,.14,.8,trim,0,2.05,2.1,g);box(1.6,.15,.7,trim,0,.07,2.2,g);
+const canvas=document.getElementById('scene'),story=document.getElementById('story'),stage=document.getElementById('stage'),captions=[...document.querySelectorAll('.caption')],progress=document.getElementById('progress');
+document.getElementById('year').textContent=new Date().getFullYear();
+if(!window.THREE){canvas.style.display='none';return}
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:innerWidth>700,alpha:true,powerPreference:'high-performance'})}catch(e){canvas.style.display='none';return}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xb9c9d7,25,62);
+const camera=new THREE.PerspectiveCamera(37,1,.1,120);
+scene.add(new THREE.HemisphereLight(0xeaf4ff,0x5b6670,1.25));
+const key=new THREE.DirectionalLight(0xffe4bd,2.2);key.position.set(-10,19,12);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-18;key.shadow.camera.right=18;key.shadow.camera.top=20;key.shadow.camera.bottom=-12;key.shadow.bias=-.00025;scene.add(key);
+const fill=new THREE.DirectionalLight(0x9ebcff,.65);fill.position.set(9,8,-10);scene.add(fill);
+const mat=(color,roughness=.65,metalness=0,extra={})=>new THREE.MeshStandardMaterial(Object.assign({color,roughness,metalness},extra));
+const blue=mat(0x2449cf,.27,.12),gold=mat(0xc5a06a,.28,.72),white=mat(0xe7e2d7,.5),dark=mat(0x263746,.42,.15),glass=mat(0x6c9eae,.17,.55,{transparent:true,opacity:.82});
+function add(geo,material,parent,x,y,z){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function box(parent,w,h,d,m,x,y,z){return add(new THREE.BoxGeometry(w,h,d),m,parent,x,y,z)}
+function cloudMaterial(){
+return new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uAlpha:{value:1}},vertexShader:'varying vec3 vP; varying vec3 vN; void main(){vP=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform float uTime; uniform float uAlpha; varying vec3 vP; varying vec3 vN; float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);} void main(){float n=noise(vP*2.1+vec3(uTime*.018,0.,0.));float n2=noise(vP*4.8);float edge=smoothstep(-.65,.55,n*.72+n2*.28);float light=.76+.24*max(dot(normalize(vN),normalize(vec3(-.4,.8,.5))),0.);float a=edge*uAlpha*smoothstep(-.95,.1,vN.y);if(a<.08)discard;gl_FragColor=vec4(vec3(.91,.95,.98)*light,a*.94);}'});
 }
-house(false);house(true);
-const ground=mesh(new THREE.CircleGeometry(16,64),M(0xbab5ab));ground.rotation.x=-Math.PI/2;ground.castShadow=false;
-const garden=[];
-[[-4.2,1.6],[-3.4,-1],[5.7,1.2],[-2.2,2.6],[2.3,2.7]].forEach(([x,z],i)=>{const g=new THREE.Group();g.position.set(x,0,z);S.add(g);
- const s=i<3?1:.45;cyl(.09,.13,1.2,M(0x7a5236),0,.6,0,g);mesh(new THREE.IcosahedronGeometry(.8,1),M(0x3f9a64,{flatShading:true}),0,1.6,0,g);g.userData.s=s;garden.push(g)});
-
-// pour stream, roof puddle and drips
-const stream=cyl(.3,.2,1,paint,0,0,0);
-const puddle=cyl(1,1,.08,paint,0,4.94,0);
-const drips=[-2.3,-1.7,-.9,-.2,.6,1.2,2,2.4].map((x,i)=>{const d=new THREE.Group();d.position.x=x;S.add(d);
- const r=.07+(i%3)*.035;cyl(r,r,1,paint,0,0,0,d);mesh(new THREE.SphereGeometry(r*1.5,16,12),paint,0,-.5,0,d);d.userData={len:.3+(i*7%5)*.2};return d});
-
-const seg=(p,a,b)=>{const t=Math.min(1,Math.max(0,(p-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
-// scroll, target x, y, distance, yaw, camera height
-const K=[[0,-2.9,11.7,9,.15,2.2],[.2,-2.7,12,9.5,.05,4],[.38,-1.4,10.8,11,0,2],[.5,-.3,8,15,.1,2],[.62,.3,4,17,.25,4],[.82,.8,2.4,17,.55,3.5],[1,.8,2.4,16,-.35,3]];
-function cam(p,a){let i=0;while(i<K.length-2&&p>K[i+1][0])i++;const A=K[i],Z=K[i+1],t=seg(p,A[0],Z[0]),v=A.map((n,j)=>mix(n,Z[j],t));
- const d=v[3]*Math.max(1,.8/a);C.position.set(v[1]+Math.sin(v[4])*d,v[2]+v[5],Math.cos(v[4])*d);C.lookAt(v[1],v[2]-d*.07,0)}
-
-function frame(p){
- const open=seg(p,.07,.24),tip=seg(p,.27,.44),pour=seg(p,.4,.52),end=seg(p,.53,.6),wash=seg(p,.56,.83),bloom=seg(p,.78,.92);
- lid.position.set(mix(-2.9,-5,open),mix(13.08,11.08,open)+Math.sin(open*Math.PI)*2.4,mix(0,.5,open));
- lid.rotation.set(Math.sin(open*Math.PI)*.9,0,open*Math.PI*2);
- pivot.rotation.z=-1.9*tip;surface.visible=tip<.9;surface.position.y=1.82-tip*.3;
- const lip=10.4,bottom=mix(lip,4.95,pour),top=mix(lip,4.95,end);
- stream.visible=pour>0&&end<1;stream.position.set(0,(top+bottom)/2,0);stream.scale.y=Math.max(.01,top-bottom);
- const spread=seg(p,.5,.62);puddle.visible=spread>0;puddle.scale.set(.01+spread*2.55,1,.01+spread*1.95);
- const line=mix(5.2,-.3,wash);up.constant=-line;down.constant=line;
- drips.forEach(d=>{const L=d.userData.len*Math.sin(Math.min(1,wash*1.15)*Math.PI);d.visible=L>.02;d.position.z=1.86;
-  d.scale.y=1;d.children[0].scale.y=L+.01;d.children[1].position.y=-L/2;d.position.y=Math.max(.15+L/2,line-L/2)});
- garden.forEach(g=>g.scale.setScalar(.001+bloom*g.userData.s));
- const n=p<.07?0:p<.27?1:p<.54?2:p<.8?3:4;caps.forEach((c,i)=>c.classList.toggle('on',i===n));
- cam(p,C.aspect);R.render(S,C);
+const cloud=new THREE.Group();scene.add(cloud);const cloudMat=cloudMaterial();
+const puffData=[[-2.8,0,0,2.7,1.2,1.7],[-1.1,.45,.1,3.1,1.5,2],[1.6,.15,-.1,3.2,1.35,1.8],[3.3,-.1,.1,2.2,1.1,1.6],[-.1,.95,-.15,2.6,1.7,1.9],[-3.6,-.25,-.1,1.7,.8,1.3],[3.9,-.35,.2,1.5,.8,1.2],[.1,-.5,.15,3.6,.8,1.7]];
+puffData.forEach((d,i)=>{const p=add(new THREE.SphereGeometry(1,40,28),cloudMat,cloud,d[0],d[1],d[2]);p.scale.set(d[3],d[4],d[5]);});
+cloud.position.set(-2,12.4,0);
+const bucket=new THREE.Group();cloud.add(bucket);bucket.position.set(.15,1.35,.1);
+const bucketBody=add(new THREE.CylinderGeometry(.83,1.02,1.85,64,1,true),mat(0x24384a,.32,.65,{side:THREE.DoubleSide}),bucket,0,0,0);
+add(new THREE.CylinderGeometry(.84,.84,.07,64),mat(0x182b3b,.3,.65),bucket,0,-.92,0);
+const paintInside=add(new THREE.CylinderGeometry(.78,.78,.05,64),blue,bucket,0,.7,0);
+const ring=add(new THREE.TorusGeometry(.91,.065,12,64),gold,bucket,0,.91,0);ring.rotation.x=Math.PI/2;
+const ring2=add(new THREE.TorusGeometry(.99,.045,10,64),gold,bucket,0,-.78,0);ring2.rotation.x=Math.PI/2;
+const label=add(new THREE.CylinderGeometry(.9,.9,.55,64,1,true),mat(0x2e5dd4,.38,.3,{side:THREE.DoubleSide}),bucket,0,-.03,0);
+const labelText=add(new THREE.TorusGeometry(.55,.018,8,48),mat(0xf0d39c,.35,.3),bucket,0,.04,.0);labelText.rotation.x=Math.PI/2;
+const handle=new THREE.Group();bucket.add(handle);const handleCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.92,.6,0),new THREE.Vector3(-1.05,1.65,0),new THREE.Vector3(0,2.08,0),new THREE.Vector3(1.05,1.65,0),new THREE.Vector3(.92,.6,0)]);add(new THREE.TubeGeometry(handleCurve,48,.035,10,false),gold,handle,0,0,0);
+const lid=new THREE.Group();scene.add(lid);add(new THREE.CylinderGeometry(1.08,1.08,.15,64),gold,lid,0,0,0);add(new THREE.TorusGeometry(1.02,.045,10,64),mat(0xeff0ed,.28,.6),lid,0,.08,0).rotation.x=Math.PI/2;lid.position.set(-2,14.3,.15);
+const hinge=new THREE.Group();lid.add(hinge);hinge.position.set(-.8,0,0);
+const pivot=new THREE.Group();scene.add(pivot);pivot.position.set(-2,12.6,0);pivot.add(bucket);
+const bucketRest=bucket.position.clone();bucket.position.set(0,0,0);
+const house=new THREE.Group();scene.add(house);house.position.set(0,0,0);
+const base=box(house,8,5.4,5.4,mat(0xb0aaa0,.88),0,3,0);
+const wing=box(house,3.2,3.7,4.5,mat(0xb7b0a4,.85),5.1,2.15,.2);
+const roof=add(new THREE.ConeGeometry(5.9,2.2,4),mat(0x4a5157,.68),house,0,6.8,0);roof.rotation.y=Math.PI/4;roof.scale.set(1,.7,.62);
+const wingRoof=add(new THREE.ConeGeometry(2.7,1.5,4),mat(0x3f484e,.65),house,5.1,4.3,.2);wingRoof.rotation.y=Math.PI/4;wingRoof.scale.set(1,.65,.9);
+const trimMat=mat(0xf0e9dc,.52),frameMat=mat(0xddd7ca,.4),windowGlass=mat(0x537b91,.2,.4,{metalness:.25});
+function windowUnit(x,y,z,w=1.15,h=1.45){box(house,w,h,.12,frameMat,x,y,z);box(house,w-.16,h-.16,.07,windowGlass,x,y,z+.075);box(house,.055,h-.12,.1,trimMat,x,y,z+.12);box(house,w-.12,.05,.1,trimMat,x,y,z+.12);box(house,w+.16,.1,.26,trimMat,x,y-h/2-.05,z+.13)}
+[-2.5,-.85,.85,2.5].forEach(x=>windowUnit(x,3.8,2.77,.98,1.55));
+[-2.2,2.2].forEach(x=>windowUnit(x,1.45,2.77,1.1,1.45));
+windowUnit(5.1,2.15,2.48,1.25,1.65);
+const door=box(house,1.25,2.35,.16,mat(0x76543b,.5),0,1.2,2.82);const knob=add(new THREE.SphereGeometry(.055,12,10),gold,house,.48,1.25,2.94);
+box(house,8.3,.22,5.7,trimMat,0,.25,0);box(house,8.2,.18,.25,trimMat,0,5.65,2.72);
+const balcony=box(house,3.1,.12,1.2,mat(0x6d777b,.4,.5),5.1,3.18,3.1);
+for(let x=3.75;x<=6.5;x+=.42){box(house,.035,.72,.035,gold,x,3.58,3.62)}
+box(house,3.1,.07,.08,gold,5.1,3.95,3.62);
+const foundation=box(house,12,.22,9,mat(0x8a8984,.9),1.2,-.12,0);
+const lawn=add(new THREE.PlaneGeometry(46,34),mat(0x647c68,.95),scene,0,-.28,-4);lawn.rotation.x=-Math.PI/2;
+const path=box(scene,3,.08,9,mat(0xb9b3a7,.9),0,-.16,7);
+const shrubs=[];for(let i=0;i<14;i++){const side=i<7?-1:1,idx=i%7;const s=.45+(idx%3)*.12;const shrub=add(new THREE.IcosahedronGeometry(1,2),mat(0x52765d,.9),scene,side*(5.7+Math.random()*1.1),.2,idx*.8-2);shrub.scale.set(s,s*.8,s);shrubs.push(shrub)}
+const streamMat=mat(0x3158ed,.12,.08,{transparent:true,opacity:.92});
+const streams=[];for(let i=0;i<7;i++){const s=add(new THREE.CylinderGeometry(.07,.12,1,12),streamMat,scene,0,0,0);streams.push(s)}
+const drops=new THREE.InstancedMesh(new THREE.SphereGeometry(.065,10,8),streamMat,180);scene.add(drops);const dummy=new THREE.Object3D();
+const splash=add(new THREE.SphereGeometry(1,28,18),mat(0x3158ed,.14,.08),scene,0,0,0);splash.scale.set(.01,.04,.01);
+const blueWash=mat(0x3158ed,.25,.08,{transparent:true,opacity:.0});
+const paintPanels=[];for(let i=0;i<5;i++){const panel=add(new THREE.BoxGeometry(1.45,2.2,.025),blueWash,house,(-3.2+i*1.6),3.3,2.86);paintPanels.push(panel)}
+const groundPaint=add(new THREE.CircleGeometry(1,48),mat(0x3158ed,.2,.06,{transparent:true,opacity:0}),scene,0,-.04,4.2);groundPaint.rotation.x=-Math.PI/2;
+const smooth=t=>t*t*(3-2*t),range=(v,a,b)=>smooth(Math.max(0,Math.min(1,(v-a)/(b-a)))),mix=(a,b,t)=>a+(b-a)*t;
+const keyframes=[[0,-2.4,11.5,19],[.2,-2.5,11.7,18],[.42,-1.2,9.5,20],[.62,0,7.1,22],[.82,1.2,7.2,21],[1,0,8.2,23]];
+function cameraAt(p){let i=0;while(i<keyframes.length-2&&p>keyframes[i+1][0])i++;const a=keyframes[i],b=keyframes[i+1],t=range(p,a[0],b[0]);const x=mix(a[1],b[1],t),y=mix(a[2],b[2],t),d=mix(a[3],b[3],t);camera.position.set(x,y,d);camera.lookAt(.5,5.1,0)}
+let current=0,last=0;
+function render(p){
+const open=range(p,.09,.23),tilt=range(p,.27,.43),rain=range(p,.4,.58),coat=range(p,.53,.79),reveal=range(p,.76,.91);
+cloud.position.y=12.35+Math.sin(p*5)*.12;cloudMat.uniforms.uTime.value=p*10;
+pivot.rotation.z=-tilt*1.08;bucket.rotation.x=tilt*.12;
+lid.position.set(mix(-2, -4.1,open),mix(14.35,13.35,open)+Math.sin(open*Math.PI)*1.25,.15+open*.2);lid.rotation.z=-open*1.4;lid.rotation.x=open*.15;
+const streamTop=10.4,streamBottom=mix(10.1,5.5,rain);
+streams.forEach((s,i)=>{const spread=(i-3)*.19;s.visible=rain>.02;s.position.set(-1.7+spread, (streamTop+streamBottom)/2, .1+spread*.35);s.scale.set(1,Math.max(.01,(streamTop-streamBottom)*rain),1);s.rotation.z=spread*.12});
+const count=180;for(let i=0;i<count;i++){const active=rain>.12&&i<Math.floor(rain*count);const phase=(p*8+i*.071)%1;const x=-1.7+Math.sin(i*12.4)*.78;const y=10.2-phase*5.1;dummy.position.set(x,y,.1+Math.cos(i*3.1)*.6);const s=active?.45+.6*Math.sin(i*2.3):0;dummy.scale.setScalar(s);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}drops.instanceMatrix.needsUpdate=true;drops.visible=rain>.1;
+splash.position.set(-1.7,5.5,.1);splash.scale.set(1.8*rain,.04+rain*.07,1.1*rain);
+groundPaint.material.opacity=coat*.36;groundPaint.scale.setScalar(.2+coat*1.8);
+paintPanels.forEach((o,i)=>{o.material.opacity=coat*.95;o.position.y=2.2+coat*.65});
+const revealScale=.001+reveal*.999;shrubs.forEach((o,i)=>o.scale.setScalar(revealScale*(.45+(i%3)*.12)));
+cameraAt(p);
+const sceneOpacity=1;renderer.render(scene,camera);
+const idx=p<.09?0:p<.27?1:p<.55?2:p<.8?3:4;captions.forEach((c,i)=>c.classList.toggle('active',i===idx));progress.style.width=(p*100).toFixed(1)+'%';
 }
-function size(){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
-addEventListener('resize',size);size();
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let cur=0;
-(function loop(){const r=story.getBoundingClientRect(),goal=Math.min(1,Math.max(0,-r.top/(r.height-cv.clientHeight||1)));
- cur+=(goal-cur)*(calm?1:.09);if(r.bottom>0)frame(cur);requestAnimationFrame(loop)})();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<700?43:37;camera.updateProjectionMatrix()}
+let target=0,raf=0;function tick(){const rect=story.getBoundingClientRect(),span=Math.max(1,story.offsetHeight-stage.clientHeight);target=Math.max(0,Math.min(1,-rect.top/span));current+=(target-current)*.085;if(Math.abs(current-last)>.0002||!raf){render(current);last=current}raf=1;requestAnimationFrame(tick)}
+addEventListener('resize',resize,{passive:true});resize();tick();
 })();
 </script>
 </body>
